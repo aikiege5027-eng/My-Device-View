@@ -88,6 +88,13 @@ export type {
 export { Link } from './components/Link';
 export type { LinkProps, LinkSize, LinkTheme } from './components/Link';
 
+export { NavBar } from './components/NavBar';
+export type {
+  NavBarAlign,
+  NavBarProps,
+  NavBarSearch,
+  NavBarSize,
+} from './components/NavBar';
 export { PageTemplate } from './components/PageTemplate';
 export type {
   PageAction,
@@ -143,7 +150,17 @@ export type {
   TagVariant,
 } from './components/Tag';
 
+export { LineChart } from './charts/LineChart';
+export type {
+  LineChartCurve,
+  LineChartHighlight,
+  LineChartLayout,
+  LineChartProps,
+  LineChartSeries,
+  LineChartTheme,
+} from './charts/LineChart';
 export {
+  chartTokens,
   colorThemes,
   componentTokens,
   radiusTokens,

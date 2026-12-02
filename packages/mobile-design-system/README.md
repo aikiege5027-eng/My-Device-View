@@ -7,9 +7,10 @@ KONE Mobile 项目共享的 React Native / Expo 设计系统包。组件、Token
 当前 `0.1.x` 稳定导出：
 
 - 基础组件：`Button`、`Fab`、`Link`、`Checkbox`、`CheckboxGroup`、`Tag`、`CheckTag`、`Divider`
-- 组合组件：`FilterBar`、`SideBar`、`Picker`、`PageTemplate`、`Dialog`、`BottomSheet`、`Steps`、`Progress`、`Collapse`、`CollapseGroup`
+- 组合组件：`FilterBar`、`SideBar`、`Picker`、`NavBar`、`PageTemplate`、`Dialog`、`BottomSheet`、`Steps`、`Progress`、`Collapse`、`CollapseGroup`
 - 移动端操作面板：`ActionSheet`、`DateTimePicker`、`Cascader`、`Calendar`（面板本体不含遮罩与动效，需由 `BottomSheet` 宿主承载）
-- Token：`colorThemes`、`typographyTokens`、`radiusTokens`、`componentTokens`
+- 数据可视化：`LineChart`（12 种折线图形态，Light / Dark；源码在 `src/charts`，规范见 `docs/line-chart.md`）
+- Token：`colorThemes`、`typographyTokens`、`radiusTokens`、`componentTokens`、`chartTokens`
 - 所有组件公开 Props 和数据类型均从包根入口导出
 
 仅开放已经在 Figma 中读取并实现的组合。不要根据设计规范中的完整组件矩阵假设当前代码已经支持全部 variant。
@@ -48,17 +49,18 @@ pnpm run typecheck
 
 `pnpm run build:design-system` 只在需要校验发布产物或真的要发布时执行，不是运行 App 的前置步骤。
 
-组件源码只在 `src/components` 修改。根项目 `components` 下同名文件是迁移期兼容导出，不是第二份实现。
+组件源码只在 `src/components`（图表在 `src/charts`）修改。根项目 `components` 下同名文件是迁移期兼容导出，不是第二份实现。
 
 ## 让其他 Kiro 项目共享设计规则
 
-本包发布时包含 `design-system.md`。消费项目可创建 `.kiro/steering/design-system.md`：
+本包发布时包含 `design-system.md`（规范优先级、来源注册表与专题索引）和 `docs/`（每个组件一份专题规范）。消费项目可创建 `.kiro/steering/design-system.md`：
 
 ```md
 # 共享 Mobile Design System
 
-#[[file:../../node_modules/@kone/mobile-design-system/design-system.md]]
+#[[file:node_modules/@kone/mobile-design-system/design-system.md]]
 ```
+引用路径相对工作区根目录解析，不能以 `../` 离开工作区；只引用入口文件，`docs/` 下的专题规范由 Kiro 在修改对应组件时按需读取（一份 steering 内联引用内容上限 50,000 字符，整份引用会被截断）。
 
 这样 Figma 权威节点、实现约束和可访问性规则随包版本共同升级，不需要在每个项目复制维护。升级包版本后应重新检查设计规则的变更。
 
@@ -66,7 +68,7 @@ pnpm run typecheck
 
 - 当前实现使用 `PingFang SC`、`KONE Information` 和 `SF Pro Text` token；本包不分发受许可约束的字体文件，宿主应用负责加载或提供平台 fallback。
 - 当前组件保持现有 Light theme 基线。`colorThemes.dark` 尚不完整，因此本版本不宣称支持运行时主题切换。
-- Dialog、Steps、Button、Link 和 Progress 目前仅实现项目已经验证的子集，新增组合前必须先读取对应 Figma 节点。逐轴覆盖范围见 `design-system.md` 对应组件的「项目实现现状」（Progress 当前只开放 `theme=line`）。
+- Dialog、Steps、Button、Link 和 Progress 目前仅实现项目已经验证的子集，新增组合前必须先读取对应 Figma 节点。逐轴覆盖范围见 `docs/` 下对应组件文件的「项目实现现状」（Progress 当前只开放 `theme=line`）。
 
 ## 发布
 

@@ -8,6 +8,7 @@
     "dist",
     "src",
     "design-system.md",
+    "docs",
     "CONTRIBUTING.md"
   ],
   "main": "./dist/index.js",

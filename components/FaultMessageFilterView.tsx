@@ -13,10 +13,10 @@ import {
 
 import AddIcon from '../assets/add.svg';
 import MoreChevronRight from '../assets/event-chevron-right.svg';
-import BackChevron from '../assets/project-back.svg';
 import {
   Dialog,
   Tag,
+  NavBar,
   colorThemes,
   componentTokens,
   radiusTokens,
@@ -114,8 +114,6 @@ const filterGroups: readonly FaultMessageFilterGroup[] = [
 type AddedCodes = Partial<Record<FaultMessageFilterGroupId, readonly FaultCodeItem[]>>;
 
 /** 导航栏高度，Figma `NavBar 导航栏 - mini program小程序`（`20357:10067`）。 */
-const NAVBAR_HEIGHT = 48;
-const BACK_ICON_SIZE = 24;
 /** Figma：卡片列表顶边 `y=107`，导航栏底边 `y=94`。 */
 const CONTENT_PADDING_TOP = 13;
 /**
@@ -211,8 +209,8 @@ const CODE_AREA_BASELINE_WIDTH = 319;
  * 之所以没有直接用 `Tag` 组件：Tag 的配色矩阵由 Figma 固定，`theme=default` 只有
  * 常态（`text-color-primary`）和 disabled（`text-color-disabled`）两档，拿不到
  * `text-color-secondary`，而组件规则不允许在组件内覆盖前景色。设计规范对这种情况
- * 的指引正是「在页面侧按 Tag 的几何 token 实现并显式登记偏离」（见 design-system.md
- * 的 Tag 组件规则），该偏离已登记在 Tag 的「项目实现现状」里。
+ * 的指引正是「在页面侧按 Tag 的几何 token 实现并显式登记偏离」（见
+ * packages/mobile-design-system/docs/tag.md 的 Tag 组件规则），该偏离已登记在 Tag 的「项目实现现状」里。
  */
 function FaultCodeTag({ label }: { label: string }) {
   return (
@@ -442,23 +440,7 @@ export function FaultMessageFilterView({ onBack }: FaultMessageFilterViewProps) 
       <StatusBar backgroundColor={colors.background.container} barStyle="dark-content" />
       <View style={[styles.topChrome, { paddingTop: topInset }]}>
         {isWebPreview ? <PreviewStatusBar /> : null}
-        <View style={styles.navbar}>
-          <Pressable
-            accessibilityLabel="返回更多操作"
-            accessibilityRole="button"
-            hitSlop={12}
-            onPress={onBack}
-            style={({ pressed }) => [styles.backButton, pressed && styles.backButtonPressed]}
-          >
-            <BackChevron
-              accessibilityElementsHidden
-              height={BACK_ICON_SIZE}
-              importantForAccessibility="no-hide-descendants"
-              width={BACK_ICON_SIZE}
-            />
-          </Pressable>
-          <Text accessibilityRole="header" style={styles.navTitle}>故障消息过滤设置</Text>
-        </View>
+        <NavBar backAccessibilityLabel="返回更多操作" onBack={onBack} title="故障消息过滤设置" />
       </View>
 
       <ScrollView
@@ -661,18 +643,6 @@ export function FaultMessageFilterView({ onBack }: FaultMessageFilterViewProps) 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background.page },
   topChrome: { position: 'relative', backgroundColor: colors.background.container },
-  navbar: { height: NAVBAR_HEIGHT, alignItems: 'center', justifyContent: 'center' },
-  navTitle: { color: colors.text.primary, ...typographyTokens.title18Semibold },
-  backButton: {
-    position: 'absolute',
-    left: 12,
-    width: 32,
-    height: 40,
-    alignItems: 'flex-start',
-    justifyContent: 'center',
-    zIndex: 1,
-  },
-  backButtonPressed: { backgroundColor: colors.background.component },
   scroll: { flex: 1 },
   /** Figma：卡片宽 `343`（左右边距 16）、卡片间距 `8`。底部留白沿用顶部节奏并让开安全区。 */
   scrollContent: {

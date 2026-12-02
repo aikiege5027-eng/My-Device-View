@@ -37,6 +37,12 @@ declare global {
 
 const CAPTURE_WIDTH = 375;
 /**
+ * Minimum capture height (iPhone 375 × 812 logical frame). Content shorter than this is
+ * laid out in an 812 frame; taller content (expanded scroll areas) keeps its real height.
+ * The live window height is deliberately ignored so captures are the same on any screen.
+ */
+const CAPTURE_MIN_HEIGHT = 812;
+/**
  * Prototype-only overlays that must never appear in a capture: the tool itself plus
  * any element opting out through `data-*` markers (see `VersionSwitcher`).
  */
@@ -318,8 +324,7 @@ async function renderTarget(target: HTMLElement) {
   }
   await waitForPaint();
 
-  const targetBounds = target.getBoundingClientRect();
-  const baseHeight = Math.ceil(Math.max(targetBounds.height, target.clientHeight));
+  const baseHeight = CAPTURE_MIN_HEIGHT;
   const modalVisible = hasVisibleModal();
   const { captureHeight, scrollAreas } = modalVisible
     ? { captureHeight: baseHeight, scrollAreas: [] }

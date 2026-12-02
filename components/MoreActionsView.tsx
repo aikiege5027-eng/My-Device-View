@@ -7,6 +7,7 @@ import MoreQuestionCircle from '../assets/more-question-circle.svg';
 import MoreServer from '../assets/more-server.svg';
 import MoreSetting from '../assets/more-setting.svg';
 import {
+  NavBar,
   colorThemes,
   radiusTokens,
   typographyTokens,
@@ -37,7 +38,6 @@ const actionItems: readonly MoreActionItem[] = [
 ];
 
 /** 导航栏高度，Figma `NavBar 导航栏 - mini program小程序`（`19971:8533`）。 */
-const NAVBAR_HEIGHT = 48;
 const ROW_ICON_SIZE = 20;
 const CHEVRON_SIZE = 16;
 /**
@@ -62,9 +62,7 @@ export function MoreActionsView({ onSelectAction, onSelectTab }: MoreActionsView
       <StatusBar backgroundColor={colors.background.container} barStyle="dark-content" />
       <View style={[styles.topChrome, { paddingTop: topInset }]}>
         {isWebPreview ? <PreviewStatusBar /> : null}
-        <View style={styles.navbar}>
-          <Text accessibilityRole="header" style={styles.navTitle}>更多操作</Text>
-        </View>
+        <NavBar title="更多操作" />
       </View>
 
       <ScrollView
@@ -113,8 +111,6 @@ export function MoreActionsView({ onSelectAction, onSelectTab }: MoreActionsView
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background.page },
   topChrome: { position: 'relative', backgroundColor: colors.background.container },
-  navbar: { height: NAVBAR_HEIGHT, alignItems: 'center', justifyContent: 'center' },
-  navTitle: { color: colors.text.primary, ...typographyTokens.title18Semibold },
   scroll: { flex: 1 },
   scrollContent: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 24 },
   card: {

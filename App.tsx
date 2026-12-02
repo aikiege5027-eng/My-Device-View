@@ -15,7 +15,6 @@ import {
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
-import Back from './assets/back.svg';
 import Building from './assets/building.svg';
 import EventChevronRight from './assets/event-chevron-right.svg';
 import KfmChevronDown from './assets/kfm-chevron-down.svg';
@@ -26,23 +25,6 @@ import ChevronGray from './assets/chevron-gray.svg';
 import ChevronWhite from './assets/chevron-white.svg';
 import CloseCircleFilled from './assets/close-circle-filled.svg';
 import Elevator from './assets/elevator.svg';
-import IotArrowUp from './assets/iot-arrow-up.svg';
-import IotDoorCircuit from './assets/iot-door-circuit.svg';
-import IotDoorClosed from './assets/iot-door-closed.svg';
-import IotDoorOpen from './assets/iot-door-open.svg';
-import IotDoorZone from './assets/iot-door-zone.svg';
-import IotFloor from './assets/iot-floor.svg';
-import IotHumidity from './assets/iot-humidity.svg';
-import IotLevel from './assets/iot-level.svg';
-import IotMaintenance from './assets/iot-maintenance.svg';
-import IotNoise from './assets/iot-noise.svg';
-import IotSensorSpeed from './assets/iot-sensor-speed.svg';
-import IotService from './assets/iot-service.svg';
-import IotSpeed from './assets/iot-speed.svg';
-import IotTemperature from './assets/iot-temperature.svg';
-import IotVibrationHorizontal from './assets/iot-vibration-horizontal.svg';
-import IotVibrationLongitudinal from './assets/iot-vibration-longitudinal.svg';
-import IotVibrationVertical from './assets/iot-vibration-vertical.svg';
 import Location from './assets/location.svg';
 import ReportWave from './assets/report-wave.svg';
 import NoticeWarning from './assets/notice-warning.svg';
@@ -57,8 +39,11 @@ import { FaultMessageFilterView } from './components/FaultMessageFilterView';
 import { HelpCenterView } from './components/HelpCenterView';
 import { MoreActionsView, type MoreActionId } from './components/MoreActionsView';
 import { MyDeviceHomeView } from './components/MyDeviceHomeView';
+import { readDevState, writeDevState } from './components/devPersist';
+import { MetricGrid, RealtimeDataPanel } from './components/RealtimeDataPanel';
 import {
   Dialog,
+  NavBar,
   PageTemplate,
   colorThemes,
   componentTokens,
@@ -74,31 +59,6 @@ const LIGHT_BLUE = '#F3F6FE';
 const MUTED = '#717A80';
 const ONE_HOUR_MS = 60 * 60 * 1000;
 
-type MetricIconName =
-  | 'floor'
-  | 'speed'
-  | 'service'
-  | 'doorClosed'
-  | 'doorOpen'
-  | 'doorZone'
-  | 'temperature'
-  | 'humidity'
-  | 'sensorSpeed'
-  | 'level'
-  | 'vibrationHorizontal'
-  | 'vibrationLongitudinal'
-  | 'vibrationVertical'
-  | 'noise'
-  | 'maintenance'
-  | 'doorCircuit';
-type Metric = {
-  label: string;
-  value: string;
-  unit?: string;
-  icon?: MetricIconName;
-  direction?: 'up';
-  tone?: 'default' | 'error';
-};
 type LiftScenario = 'success' | 'failure' | 'occupied' | 'weightUnavailable' | 'markedFloorUnavailable';
 type LiftDialog = 'hidden' | 'scenario' | 'confirm' | 'progress' | 'progressError' | 'success' | 'failure' | 'occupied' | 'weightUnavailable' | 'markedFloorUnavailable';
 type RestartScenario = 'success' | 'failure';
@@ -121,114 +81,6 @@ type OperationRecord = {
 function formatOperationTime(date = new Date()) {
   const pad = (value: number) => String(value).padStart(2, '0');
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
-}
-
-const realtime: Metric[] = [
-  { label: '当前楼层', value: '1F [5]', icon: 'floor', direction: 'up' },
-  { label: '运行速度', value: '2', unit: 'm/s', icon: 'speed' },
-  { label: '服务模式', value: '正常', icon: 'service' },
-  { label: '轿门A状态', value: '已关门', icon: 'doorClosed' },
-  { label: '轿门B状态', value: '已开门', icon: 'doorOpen' },
-  { label: '门区状态', value: '在门区', icon: 'doorZone' },
-];
-
-const doorA: Metric[] = [
-  { label: '温度', value: '23.5', unit: '℃', icon: 'temperature' },
-  { label: '湿度', value: '58.1', unit: '%', icon: 'humidity' },
-  { label: '速度', value: '2', unit: 'm/s', icon: 'sensorSpeed' },
-  { label: '平层感应', value: '水平', icon: 'level' },
-  { label: '横向振动', value: '12', unit: 'mg', icon: 'vibrationHorizontal' },
-  { label: '纵向振动', value: '8', unit: 'mg', icon: 'vibrationLongitudinal' },
-  { label: '垂直振动', value: '4', unit: 'mg', icon: 'vibrationVertical' },
-  { label: '噪音', value: '50', unit: 'dB', icon: 'noise' },
-];
-
-const doorB: Metric[] = [
-  { label: '温度', value: '23.5', unit: '℃', icon: 'temperature' },
-  { label: '湿度', value: '58.1', unit: '%', icon: 'humidity' },
-  { label: '速度', value: '2', unit: 'm/s', icon: 'sensorSpeed' },
-  { label: '平层感应', value: '水平', icon: 'level' },
-  { label: '横向振动', value: '12', unit: 'mg', icon: 'vibrationHorizontal' },
-  { label: '纵向振动', value: '8', unit: 'mg', icon: 'vibrationLongitudinal' },
-  { label: '垂直振动', value: '4', unit: 'mg', icon: 'vibrationVertical' },
-  { label: '噪音', value: '50', unit: 'dB', icon: 'noise' },
-];
-
-const machineRoom: Metric[] = [
-  { label: '温度', value: '23.5', unit: '℃', icon: 'temperature' },
-  { label: '湿度', value: '58.1', unit: '%', icon: 'humidity' },
-  { label: '检修回路', value: '402', icon: 'maintenance' },
-  { label: '厅门A回路', value: '302', icon: 'doorCircuit', tone: 'error' },
-  { label: '厅门B回路', value: '302', icon: 'doorCircuit', tone: 'error' },
-];
-
-type MetricVariant = 'realtime' | 'sensor';
-
-function MetricIcon({ icon }: { icon: MetricIconName }) {
-  if (icon === 'floor') return <IotFloor width={20} height={20} />;
-  if (icon === 'speed') return <IotSpeed width={20} height={20} />;
-  if (icon === 'service') return <IotService width={20} height={20} />;
-  if (icon === 'doorClosed') return <IotDoorClosed width={20} height={20} />;
-  if (icon === 'doorOpen') return <IotDoorOpen width={20} height={20} />;
-  if (icon === 'doorZone') return <IotDoorZone width={20} height={20} />;
-  if (icon === 'temperature') return <IotTemperature width={20} height={20} />;
-  if (icon === 'humidity') return <IotHumidity width={20} height={20} />;
-  if (icon === 'sensorSpeed') return <IotSensorSpeed width={20} height={20} />;
-  if (icon === 'level') return <IotLevel width={20} height={20} />;
-  if (icon === 'vibrationHorizontal') return <IotVibrationHorizontal width={20} height={20} />;
-  if (icon === 'vibrationLongitudinal') return <IotVibrationLongitudinal width={20} height={20} />;
-  if (icon === 'vibrationVertical') return <IotVibrationVertical width={20} height={20} />;
-  if (icon === 'noise') return <IotNoise width={20} height={20} />;
-  if (icon === 'maintenance') return <IotMaintenance width={20} height={20} />;
-  return <IotDoorCircuit width={20} height={20} />;
-}
-
-function MetricCard({ item, variant, width }: { item: Metric; variant: MetricVariant; width: number }) {
-  const displayValue = `${item.value}${item.unit ?? ''}`;
-
-  return (
-    <View testID="capture-three-column-item" style={[styles.metricCard, { width }]}>
-      <Text numberOfLines={1} style={styles.metricLabel}>{item.label}</Text>
-      <View style={[styles.metricIconSurface, variant === 'sensor' ? styles.sensorMetricIconSurface : styles.realtimeMetricIconSurface]}>
-        {item.icon && <MetricIcon icon={item.icon} />}
-      </View>
-      <View style={styles.metricValueRow}>
-        <Text style={[styles.metricValue, item.tone === 'error' && styles.metricValueError]}>{displayValue}</Text>
-        {item.direction === 'up' && <IotArrowUp width={22} height={22} />}
-      </View>
-    </View>
-  );
-}
-
-function MetricGrid({ data, variant = 'sensor' }: { data: Metric[]; variant?: MetricVariant }) {
-  const [gridWidth, setGridWidth] = useState(0);
-  const metricWidth = gridWidth > 0 ? (gridWidth - 16) / 3 : 100;
-
-  return (
-    <View
-      testID="capture-three-column-grid"
-      style={styles.metricGrid}
-      onLayout={({ nativeEvent }) => setGridWidth(nativeEvent.layout.width)}
-    >
-      {data.map((item) => (
-        <MetricCard key={item.label} item={item} variant={variant} width={metricWidth} />
-      ))}
-    </View>
-  );
-}
-
-function SensorGroupDivider() {
-  return <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.sensorGroupDivider} />;
-}
-
-function SensorGroupTitle({ children }: React.PropsWithChildren) {
-  return (
-    <View style={styles.sensorGroupTitleRow}>
-      <SensorGroupDivider />
-      <Text style={styles.sensorGroupTitle}>{children}</Text>
-      <SensorGroupDivider />
-    </View>
-  );
 }
 
 function DeviceInfoCard() {
@@ -301,49 +153,6 @@ function DeviceInfoCard() {
       </View>
       <View style={styles.pagination}><View style={styles.pageActive} /><View style={styles.pageDot} /></View>
     </>
-  );
-}
-
-function RealtimeContent() {
-  const [expanded, setExpanded] = useState(false);
-
-  return (
-    <View style={styles.dataPanel}>
-      <View style={styles.dataContent}>
-        <View style={styles.dataCategory}>
-          <SectionTitle>实时数据</SectionTitle>
-          <MetricGrid data={realtime} variant="realtime" />
-        </View>
-        {expanded && (
-          <View style={styles.sensorGroups}>
-            <View style={styles.sensorGroup}>
-              <SensorGroupTitle>轿门A传感器</SensorGroupTitle>
-              <MetricGrid data={doorA} variant="sensor" />
-            </View>
-            <View style={styles.sensorGroup}>
-              <SensorGroupTitle>轿门B传感器</SensorGroupTitle>
-              <MetricGrid data={doorB} variant="sensor" />
-            </View>
-            <View style={styles.sensorGroup}>
-              <SensorGroupTitle>机房传感器</SensorGroupTitle>
-              <MetricGrid data={machineRoom} variant="sensor" />
-            </View>
-          </View>
-        )}
-      </View>
-      <Pressable
-        accessibilityLabel={expanded ? '收起更多实时数据' : '展开更多实时数据'}
-        accessibilityRole="button"
-        accessibilityState={{ expanded }}
-        onPress={() => setExpanded((value) => !value)}
-        style={({ pressed }) => [styles.expandMoreButton, pressed && styles.pressed]}
-      >
-        <Text style={styles.expandMoreText}>{expanded ? '收起' : '展开更多'}</Text>
-        <View style={[styles.expandChevronFrame, expanded && styles.expandChevronOpen]}>
-          <ChevronGray width={10} height={6} />
-        </View>
-      </Pressable>
-    </View>
   );
 }
 
@@ -625,10 +434,8 @@ function WorkOrderView({
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.workOrderSafeArea}>
       <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
-      <View style={styles.workOrderNav}>
-        <Back width={10} height={17} style={styles.workOrderBack} />
-        <Text style={styles.workOrderTitle}>工单明细</Text>
-      </View>
+      {/* 工单明细是 Demo 的入口页，没有上一级：返回箭头只保留设计稿的外观。 */}
+      <NavBar backAccessibilityLabel="返回" onBack={() => undefined} title="工单明细" />
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.workOrderScroll}>
         <View style={styles.workOrderCard}>
@@ -1083,7 +890,7 @@ function DeviceView({
           backButtonRef={deviceDetailsBackRef}
           onBack={() => (SHOW_DEVICE_BACK_DEMO_DIALOG ? setDeviceBackDemoVisible(true) : onBack())}
         />
-        {/* 演示场景选择弹窗暂时关闭：设备详情返回时直接回到 CKFM 工单明细。代码保留，把开关改回 true 即可恢复。 */}
+        {/* 设备详情返回时弹出演示场景选择（返回 CKFM 工单 / 项目详情）。把 SHOW_DEVICE_BACK_DEMO_DIALOG 改为 false 可关闭并直接返回 CKFM 工单明细。 */}
         {SHOW_DEVICE_BACK_DEMO_DIALOG ? <DeviceBackDemoDialog
           onClose={() => {
             setDeviceBackDemoVisible(false);
@@ -1195,6 +1002,9 @@ function DeviceView({
           <ScrollView
             ref={dataScrollRef}
             contentContainerStyle={styles.dataScrollContent}
+            // 刷新遮罩盖住内容期间禁止滚动；web 上会变为 overflow: hidden，
+            // 截图工具因此不再把遮罩下的长内容展开，刷新态按 812 截取。
+            scrollEnabled={!aiRefreshing}
             showsVerticalScrollIndicator={false}
             style={styles.dataScroll}
           >
@@ -1202,7 +1012,7 @@ function DeviceView({
               canRestart={deviceType === 'KCECPUC'}
               liftResult={records.find((record) => record.type === 'lift')?.result ?? null}
             />
-            <RealtimeContent />
+            <RealtimeDataPanel />
             <AiEventTimeline />
             <OperationRecordsContent records={records} />
           </ScrollView>
@@ -1229,8 +1039,8 @@ const SCREENSHOT_TARGET_ID = 'app-screenshot-target';
  * 页面截图工具只在本地开发版保留。线上发布（`build:pages`）会设置
  * `EXPO_PUBLIC_HIDE_SCREENSHOT_TOOL=1`，此时不渲染该组件。
  */
-/** 设备详情返回时是否弹出「Demo 演示场景选择」；关闭时直接返回 CKFM 工单明细。 */
-const SHOW_DEVICE_BACK_DEMO_DIALOG = false;
+/** 设备详情返回时是否弹出「Demo 演示场景选择」（返回 CKFM 工单 / 项目详情）；改为 false 则直接返回 CKFM 工单明细。 */
+const SHOW_DEVICE_BACK_DEMO_DIALOG = true;
 const SHOW_SCREENSHOT_TOOL = process.env.EXPO_PUBLIC_HIDE_SCREENSHOT_TOOL !== '1';
 
 /**
@@ -1278,12 +1088,31 @@ const undesignedMoreActionTitles: Record<
   deviceRegistration: '设备注册',
 };
 
+type AppScreen = 'workOrder' | 'device' | 'home' | 'moreActions' | 'helpCenter' | 'faultMessageFilter';
+type DevNavSnapshot = {
+  deviceType: DeviceType;
+  openFullDetails: boolean;
+  screen: AppScreen;
+  selectedProject: ProjectDetailsProject | null;
+};
+const initialNav: DevNavSnapshot = {
+  deviceType: 'KCECPUC',
+  openFullDetails: false,
+  screen: 'workOrder',
+  selectedProject: null,
+};
+
 export default function App() {
-  const [screen, setScreen] = useState<'workOrder' | 'device' | 'home' | 'moreActions' | 'helpCenter' | 'faultMessageFilter'>('workOrder');
-  const [deviceType, setDeviceType] = useState<DeviceType>('KCECPUC');
+  // 开发预览自动刷新后还原到刷新前的页面（见 `devPersist.ts`），发布构建里始终从工单明细开始。
+  const [restored] = useState(() => readDevState<DevNavSnapshot>('nav', initialNav));
+  const [screen, setScreen] = useState<AppScreen>(restored.screen);
+  const [deviceType, setDeviceType] = useState<DeviceType>(restored.deviceType);
   const [placeholderTitle, setPlaceholderTitle] = useState<string | null>(null);
-  const [selectedProject, setSelectedProject] = useState<ProjectDetailsProject | null>(null);
-  const [openFullDetails, setOpenFullDetails] = useState(false);
+  const [selectedProject, setSelectedProject] = useState<ProjectDetailsProject | null>(restored.selectedProject);
+  const [openFullDetails, setOpenFullDetails] = useState(restored.openFullDetails);
+  useEffect(() => {
+    writeDevState('nav', { deviceType, openFullDetails, screen, selectedProject } satisfies DevNavSnapshot);
+  }, [deviceType, openFullDetails, screen, selectedProject]);
   const openMoreAction = (action: MoreActionId) => {
     if (action === 'helpCenter') {
       setScreen('helpCenter');
@@ -1376,9 +1205,6 @@ const dataPanelTokens = componentTokens.dataPanel;
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: '#FFFFFF' },
-  navbar: { height: 48, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFFFFF' },
-  navTitle: { color: '#141414', fontSize: 18, lineHeight: 26, fontWeight: '600' },
-  backButton: { position: 'absolute', left: 12, width: 28, height: 40, alignItems: 'flex-start', justifyContent: 'center', zIndex: 2 },
   debugCard: { paddingHorizontal: 16, paddingVertical: 12, gap: 8, backgroundColor: '#FFFFFF', shadowColor: '#000000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.05, shadowRadius: 3, elevation: 2, zIndex: 2 },
   deviceDetailsEntry: { height: 24, flexDirection: 'row', alignItems: 'center', gap: 2 },
   deviceDetailsEntryText: { color: colorThemes.light.text.link, ...typographyTokens.body14Regular },
@@ -1438,26 +1264,6 @@ const styles = StyleSheet.create({
   activeTabText: { color: BLUE, fontWeight: '600' },
   panelWrap: { paddingHorizontal: 16 },
   dataPanel: { paddingHorizontal: dataPanelTokens.paddingHorizontal, paddingVertical: dataPanelTokens.paddingVertical, borderRadius: dataPanelTokens.radius, gap: dataPanelTokens.contentGap, backgroundColor: colorThemes.light.background.container },
-  dataContent: { gap: 20 },
-  dataCategory: { gap: 8 },
-  sensorGroups: { gap: 24 },
-  sensorGroup: { gap: 8 },
-  sensorGroupTitleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  sensorGroupDivider: { minWidth: 0, flex: 1, height: 0, borderTopWidth: 1, borderTopColor: colorThemes.light.border.componentStroke, borderStyle: 'dashed' },
-  sensorGroupTitle: { color: colorThemes.light.text.primary, ...typographyTokens.footer12Regular },
-  metricGrid: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 8, rowGap: 8 },
-  metricCard: { height: 106, padding: 4, alignItems: 'center', justifyContent: 'space-between', borderRadius: 6, backgroundColor: colorThemes.light.background.secondaryContainer },
-  metricLabel: { width: '100%', color: colorThemes.light.text.secondary, textAlign: 'center', ...typographyTokens.footer12Regular },
-  metricIconSurface: { width: 40, height: 40, padding: 8, alignItems: 'center', justifyContent: 'center', borderRadius: 12 },
-  realtimeMetricIconSurface: { backgroundColor: colorThemes.light.dataTile.realtimeIconBackground },
-  sensorMetricIconSurface: { backgroundColor: colorThemes.light.dataTile.sensorIconBackground },
-  metricValueRow: { minHeight: 22, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center', gap: 2 },
-  metricValue: { color: colorThemes.light.text.primary, ...typographyTokens.body14Semibold },
-  metricValueError: { color: colorThemes.light.error.default },
-  expandMoreButton: { minHeight: 24, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  expandMoreText: { color: colorThemes.light.text.secondary, ...typographyTokens.body14Regular },
-  expandChevronFrame: { width: 10, height: 6, alignItems: 'center', justifyContent: 'center' },
-  expandChevronOpen: { transform: [{ rotate: '180deg' }] },
   chart: { height: 176, paddingTop: 12, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
   barColumn: { flex: 1, alignItems: 'center', justifyContent: 'flex-end' },
   bar: { width: 18, minHeight: 12, borderRadius: 5, backgroundColor: '#7296F9' },
@@ -1529,9 +1335,6 @@ const styles = StyleSheet.create({
    */
   workOrderSafeArea: { flex: 1, backgroundColor: KFM.pageBackground },
   /** Figma `I2000:19803;4:1446`：导航栏 40 高（状态栏之外），标题居中，右侧无操作项。 */
-  workOrderNav: { height: 40, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFFFFF' },
-  workOrderBack: { position: 'absolute', left: 12 },
-  workOrderTitle: { color: KFM.gray1, fontSize: 17, lineHeight: 22, fontWeight: '600' },
   /** Figma：卡片左右边距 12、卡片间距 8；底部给吸底操作区让位。 */
   workOrderScroll: { paddingHorizontal: 12, paddingTop: 12, paddingBottom: 96, gap: 8 },
   workOrderCard: { paddingHorizontal: 12, paddingVertical: 12, borderRadius: 6, backgroundColor: '#FFFFFF' },

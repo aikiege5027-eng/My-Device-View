@@ -41,6 +41,16 @@ export const colorThemes = {
       contractHeaderBackground: '#D0DCFD',
       protocolBackground: '#F1F1FF',
       protocolBorder: '#DDDDFE',
+      /** My Device View `Light/Gray/Gray-9`。项目卡片展开列表里未启用的 24/7 标记与云图标。 */
+      deviceInactiveIndicator: '#C6CACC',
+      /** My Device View `Light/Gray/Gray-8`。设备卡片「异常持续」天数的底块。 */
+      deviceAbnormalDaysBackground: '#AAAFB3',
+      /** My Device View `Light/Gray/Gray-12`。设备卡片「异常持续」天数的数字。 */
+      deviceAbnormalDaysText: '#F8F8F8',
+      /** My Device View `设备筛选结果`（`12709:13300`）的页面底色，取自设计稿渲染值。 */
+      filterResultsBackground: '#F8F8F8',
+      /** My Device View `Light/Gray/Gray-3`。筛选结果卡片里的项目名称。 */
+      deviceResultProjectText: '#262E33',
     },
     deviceEvents: {
       /**
@@ -236,11 +246,25 @@ export const typographyTokens = {
     lineHeight: 26,
     fontWeight: '600',
   },
+  /** Typography 规范 `Title 20/28 Semibold`。 */
+  title20Semibold: {
+    fontFamily: 'PingFang SC',
+    fontSize: 20,
+    lineHeight: 28,
+    fontWeight: '600',
+  },
   title20Medium: {
     fontFamily: 'PingFang SC',
     fontSize: 20,
     lineHeight: 28,
     fontWeight: '500',
+  },
+  /** NavBar `size=large` 的页面大标题：Figma `H3 28/Semibold`。 */
+  title28Semibold: {
+    fontFamily: 'PingFang SC',
+    fontSize: 28,
+    lineHeight: 36,
+    fontWeight: '600',
   },
   title30Medium: {
     fontFamily: 'PingFang SC',
@@ -666,6 +690,30 @@ export const componentTokens = {
     /** `mode=date with second` 为 6 列，是当前节点的最大列数。 */
     maxColumnCount: 6,
   },
+  navBar: {
+    /** Figma `NavBar 导航栏 - H5`（`27445:26679`）：`size=default` 为 48，`size=large` 为 104。 */
+    height: 48,
+    largeHeight: 104,
+    /** 返回 / 关闭 / 首页 / 更多图标的实例尺寸，基准画布 16 放大到 24。 */
+    iconSize: 24,
+    /** 图标距屏幕边缘的内边距。 */
+    edgePadding: 12,
+    /** 同一侧相邻图标之间的间距。 */
+    actionGap: 12,
+    /** `type=left` 时标题在有返回箭头时的左边距（12 + 24 + 8），无返回箭头时为 `titleInsetLeftNoBack`。 */
+    titleInsetLeft: 44,
+    titleInsetLeftNoBack: 20,
+    /** 搜索框：`32` 高、全圆角、左右 `12` 内边距，与图标之间 `4`；整体基准宽 `248`。 */
+    searchHeight: 32,
+    searchPaddingHorizontal: 12,
+    searchGap: 4,
+    searchIconSize: 20,
+    searchWidth: 248,
+    /** `size=large`：返回行之后，大标题距顶 52、距底 16。 */
+    largeTitleTop: 52,
+    /** 单个图标按钮的最小触控尺寸，视觉尺寸仍为 `iconSize`。 */
+    minTouchSize: 48,
+  },
   filterBar: {
     /** Figma row height for the filter trigger line (Frame 1000015803, 344x20). */
     rowMinHeight: 20,
@@ -870,6 +918,160 @@ export const componentTokens = {
         contentGap: 2,
         radius: 4,
       },
+    },
+  },
+} as const;
+/**
+ * 数据可视化图表 Token。
+ *
+ * 来源：Figma `China Data Visualization`（file key `f4nG73gc9qgxn2vwk0GElY`）
+ * 节点 `202:2`（折线图 LineChart）。颜色取自 Light 画板 `212:8227` 与 Dark 画板
+ * `2456:16642` 的变量定义（`Theme/*`、`Text/*`、`Axes/*`）。
+ *
+ * 图表有独立的 Light / Dark 取值，不并入 `colorThemes`：图表在 Dark 下的底色是
+ * `#141414` 的卡片，与页面级 Dark 映射无关。
+ */
+export const chartTokens = {
+  themes: {
+    light: {
+      /** `Theme/Background`。 */
+      background: '#FFFFFF',
+      /** `Text/title`：主标题、图例文字、提示框数值。 */
+      title: '#141414',
+      /** `Text/subtitle`。 */
+      subtitle: '#727272',
+      /** `Text/axis label`。 */
+      axisLabel: '#727272',
+      /** `Text/legend text`：提示框内的分类名与图例名。 */
+      legendText: '#727272',
+      /** `Axes/gridline`。 */
+      gridline: '#DDDDDD',
+      /** `Axes/axisline`。 */
+      axisline: '#727272',
+      /** `Axes/tooltip axis`：提示框十字准线与区域高亮边线。 */
+      tooltipAxis: '#A1B9FB',
+      /** `Theme/Tooltip background`。 */
+      tooltipBackground: '#FFFFFF',
+      /** 折线标记点填充。Light 稿为白色，Dark 稿为卡片底色，均等于 `background`。 */
+      markerFill: '#FFFFFF',
+    },
+    dark: {
+      background: '#141414',
+      title: '#FFFFFF',
+      subtitle: '#D0D0D0',
+      axisLabel: '#D0D0D0',
+      legendText: '#D0D0D0',
+      gridline: '#4F4F4F',
+      axisline: '#D0D0D0',
+      tooltipAxis: '#A1B9FB',
+      tooltipBackground: '#2B2B2B',
+      markerFill: '#141414',
+    },
+  },
+  /**
+   * `Theme/Categorical/color-1..3`。Figma 目前只定义 3 个系列色，
+   * 超过 3 个系列时由调用方显式传入 `series[].color`，组件不自行补色。
+   */
+  categorical: ['#4373F7', '#0DD2E1', '#FFCB49'],
+  card: {
+    radius: 12,
+    paddingHorizontal: 28,
+    paddingTop: 14,
+    /** 默认 / 对称折线图为 `28`；`mirror` 与 `opposed` 版式在稿中为 `16` / `14`。 */
+    paddingBottom: 28,
+    paddingBottomMirror: 16,
+    paddingBottomOpposed: 14,
+    /** Figma 展示卡片 `500×320` 的高度基准。 */
+    height: 320,
+    /** `drop-shadow(0 0 15 rgba(0,0,0,0.04))`。 */
+    shadow: {
+      color: '#000000',
+      opacity: 0.04,
+      radius: 15,
+    },
+  },
+  header: {
+    rowHeight: 24,
+    /** 标题行与图表主体的间距。`mirror` / `opposed` 版式为 `10`。 */
+    gap: 12,
+    gapCompact: 10,
+    subtitleHeight: 20,
+    legendGap: 12,
+    legendItemGap: 4,
+    legendMarker: {
+      width: 20.5,
+      height: 9,
+      segmentLength: 5,
+      circleRadius: 3.8,
+      circleStrokeWidth: 1.4,
+    },
+  },
+  axis: {
+    /** y 轴数字列宽，含右侧 `8` 的间距。 */
+    yLabelColumnWidth: 29,
+    yLabelGap: 8,
+    /** `opposed` 版式右侧 y 轴数字列宽。 */
+    yLabelColumnWidthRight: 28,
+    gridStrokeWidth: 1,
+    gridDash: [2, 2],
+    axisStrokeWidth: 1,
+    /** 基线下方 x 轴文字区高度（`4` 间距 + 上下 `4` 内边距 + 文字行高）。 */
+    xLabelZoneHeight: 28,
+    xLabelOffset: 8,
+    /** 第一个 / 最后一个数据点距画布左 / 右边缘的距离（默认版式）。 */
+    plotInsetStart: 52,
+    plotInsetEnd: 33,
+    /** `mirror` / `opposed` 版式点位与 y 轴数字列之间的留白。 */
+    plotInsetCompact: 24,
+    /** 默认版式 y 轴最大刻度数（网格线条数）。 */
+    tickIntervals: 5,
+    tickIntervalsMirror: 4,
+    label: {
+      fontFamily: 'PingFang SC',
+      fontSize: 12,
+      lineHeight: 15,
+      fontWeight: '400',
+      letterSpacing: 0.6,
+    },
+    /** `mirror` 版式的轴数字为 `10`，字间距 `0.5`。 */
+    labelCompact: {
+      fontFamily: 'PingFang SC',
+      fontSize: 10,
+      lineHeight: 13,
+      fontWeight: '400',
+      letterSpacing: 0.5,
+    },
+  },
+  series: {
+    lineWidth: 2,
+    /** `mirror` 版式在稿中为 `2`，`opposed` 版式为 `1`。 */
+    lineWidthOpposed: 1,
+    markerRadius: 2.92,
+    markerStrokeWidth: 1.5,
+    /** 面积填充：`fill-opacity` 取自面积折线 / 区域高亮的 SVG。 */
+    areaOpacity: 0.2,
+    areaOpacityOpposed: 0.8,
+  },
+  highlight: {
+    opacity: 0.2,
+    edgeDash: [1.5, 3],
+  },
+  tooltip: {
+    radius: 8,
+    padding: 12,
+    minWidth: 144,
+    rowGap: 4,
+    columnGap: 16,
+    offset: 8,
+    dotSize: 9,
+    dotGap: 4,
+    crosshairDash: [1.5, 3],
+    shadow: {
+      color: '#000000',
+      opacity: 0.23,
+      radius: 3,
+      offsetX: 1,
+      offsetY: 1,
     },
   },
 } as const;

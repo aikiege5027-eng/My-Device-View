@@ -1,6 +1,5 @@
 import React, { type PropsWithChildren } from 'react';
 import {
-  Pressable,
   StatusBar,
   StyleSheet,
   Text,
@@ -8,9 +7,9 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { BackIcon } from '../icons';
-import { colorThemes, typographyTokens } from '../designTokens';
+import { colorThemes } from '../designTokens';
 import { Button } from './Button';
+import { NavBar } from './NavBar';
 
 export type PageAction = {
   accessibilityHint?: string;
@@ -75,25 +74,13 @@ export function PageTemplate({
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.safeArea}>
       <StatusBar backgroundColor={colors.background.container} barStyle="dark-content" />
-      <View style={styles.navbar}>
-        <Pressable
-          accessibilityHint={backAccessibilityHint}
-          accessibilityLabel={backAccessibilityLabel}
-          accessibilityRole="button"
-          onPress={onBack}
-          style={({ pressed }) => [styles.backButton, pressed && styles.backButtonPressed]}
-        >
-          <View
-            accessibilityElementsHidden
-            importantForAccessibility="no-hide-descendants"
-            style={styles.backIconFrame}
-          >
-            <BackIcon color={colors.text.primary} width={8.06829} height={13.3789} />
-          </View>
-        </Pressable>
-        <Text accessibilityRole="header" ref={titleRef} style={styles.title}>{title}</Text>
-      </View>
-
+      <NavBar
+        backAccessibilityHint={backAccessibilityHint}
+        backAccessibilityLabel={backAccessibilityLabel}
+        onBack={onBack}
+        title={title}
+        titleRef={titleRef}
+      />
       <View style={styles.content}>{children}</View>
 
       <View style={styles.footer}>
@@ -127,34 +114,6 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: colors.background.container,
-  },
-  navbar: {
-    height: 48,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.background.container,
-  },
-  backButton: {
-    position: 'absolute',
-    left: 0,
-    width: 48,
-    height: 48,
-    alignItems: 'center',
-    justifyContent: 'center',
-    zIndex: 1,
-  },
-  backButtonPressed: {
-    backgroundColor: colors.background.component,
-  },
-  backIconFrame: {
-    width: 24,
-    height: 24,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  title: {
-    color: colors.text.primary,
-    ...typographyTokens.title18Semibold,
   },
   content: {
     minHeight: 0,

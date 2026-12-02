@@ -2,7 +2,6 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StatusBar, StyleSheet, Text, View } from 'react-native';
 
 import DeleteIcon from '../assets/delete.svg';
-import BackChevron from '../assets/project-back.svg';
 import {
   BottomSheet,
   Dialog,
@@ -10,6 +9,7 @@ import {
   Picker,
   Progress,
   SideBar,
+  NavBar,
   colorThemes,
   typographyTokens,
   type PickerColumns,
@@ -83,8 +83,6 @@ const localFiles: readonly LocalFile[] = [
 ];
 
 /** 导航栏高度，Figma `NavBar 导航栏 - mini program小程序`（`17715:16568`）。 */
-const NAVBAR_HEIGHT = 48;
-const BACK_ICON_SIZE = 24;
 /**
  * 链接行视觉高度 22、行间距 16（行距 38）。在这个节距下无法再撑到 44 的推荐触控
  * 尺寸，这里用 hitSlop 吃满整段行距（22 + 8 × 2 = 38），既无死区也不互相重叠。
@@ -194,23 +192,7 @@ export function HelpCenterView({ onBack, onOpenResource }: HelpCenterViewProps) 
       <StatusBar backgroundColor={colors.background.container} barStyle="dark-content" />
       <View style={[styles.topChrome, { paddingTop: topInset }]}>
         {isWebPreview ? <PreviewStatusBar /> : null}
-        <View style={styles.navbar}>
-          <Pressable
-            accessibilityLabel="返回更多操作"
-            accessibilityRole="button"
-            hitSlop={12}
-            onPress={onBack}
-            style={({ pressed }) => [styles.backButton, pressed && styles.backButtonPressed]}
-          >
-            <BackChevron
-              accessibilityElementsHidden
-              height={BACK_ICON_SIZE}
-              importantForAccessibility="no-hide-descendants"
-              width={BACK_ICON_SIZE}
-            />
-          </Pressable>
-          <Text accessibilityRole="header" style={styles.navTitle}>帮助中心</Text>
-        </View>
+        <NavBar backAccessibilityLabel="返回更多操作" onBack={onBack} title="帮助中心" />
       </View>
 
       <View style={styles.body}>
@@ -395,18 +377,6 @@ export function HelpCenterView({ onBack, onOpenResource }: HelpCenterViewProps) 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background.container },
   topChrome: { position: 'relative', backgroundColor: colors.background.container },
-  navbar: { height: NAVBAR_HEIGHT, alignItems: 'center', justifyContent: 'center' },
-  backButton: {
-    position: 'absolute',
-    left: 12,
-    width: 32,
-    height: 40,
-    alignItems: 'flex-start',
-    justifyContent: 'center',
-    zIndex: 1,
-  },
-  backButtonPressed: { backgroundColor: colors.background.component },
-  navTitle: { color: colors.text.primary, ...typographyTokens.title18Semibold },
   body: { minHeight: 0, flex: 1, flexDirection: 'row', backgroundColor: colors.background.container },
   resourcePane: { minWidth: 0, flex: 1 },
   /** Figma：链接块左 128（侧边栏右侧留 25）、右边距 16、距面板顶 21、行距 16。 */

@@ -5,7 +5,7 @@
 1. 从 `design-system.md` 的注册表找到对应 Figma file key 和 node ID，读取最新定义。
 2. 先更新集中式 Token 或通用 SVG，再更新组件；业务值不得进入组件 API。
 3. 只在 `src` 修改实现。消费项目不得复制组件源码后单独维护。
-4. 同步更新 `design-system.md`、公共类型和 README；破坏性 API 变更必须提高主版本。
+4. 同步更新 `design-system.md` 注册表、`docs/<组件>.md`、公共类型和 README；破坏性 API 变更必须提高主版本。
 5. 提交 PR 前执行：
 
 ```bash

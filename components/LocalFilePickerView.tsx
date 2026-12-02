@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StatusBar, StyleSheet, Text, View } from 'react-native';
 
-import BackChevron from '../assets/project-back.svg';
 import SelectedCheck from '../assets/checkbox-check.svg';
 import {
   Button,
+  NavBar,
   colorThemes,
   radiusTokens,
   typographyTokens,
@@ -33,8 +33,6 @@ export type LocalFilePickerViewProps = {
 };
 
 /** 导航栏高度，与本项目其他小程序页面一致。 */
-const NAVBAR_HEIGHT = 48;
-const BACK_ICON_SIZE = 24;
 /** 行几何沿用设计系统列表行的 `56` 行高与 `16` 行内边距。 */
 const ROW_MIN_HEIGHT = 56;
 const KIND_BADGE_SIZE = 40;
@@ -75,23 +73,7 @@ export function LocalFilePickerView({
       <StatusBar backgroundColor={colors.background.container} barStyle="dark-content" />
       <View style={[styles.topChrome, { paddingTop: topInset }]}>
         {isWebPreview ? <PreviewStatusBar /> : null}
-        <View style={styles.navbar}>
-          <Pressable
-            accessibilityLabel="返回分类选择"
-            accessibilityRole="button"
-            hitSlop={12}
-            onPress={onBack}
-            style={({ pressed }) => [styles.backButton, pressed && styles.backButtonPressed]}
-          >
-            <BackChevron
-              accessibilityElementsHidden
-              height={BACK_ICON_SIZE}
-              importantForAccessibility="no-hide-descendants"
-              width={BACK_ICON_SIZE}
-            />
-          </Pressable>
-          <Text accessibilityRole="header" style={styles.navTitle}>本地文件</Text>
-        </View>
+        <NavBar backAccessibilityLabel="返回分类选择" onBack={onBack} title="本地文件" />
       </View>
 
       <ScrollView
@@ -194,18 +176,6 @@ export function LocalFilePickerView({
 const styles = StyleSheet.create({
   screen: { ...StyleSheet.absoluteFillObject, backgroundColor: colors.background.page },
   topChrome: { position: 'relative', backgroundColor: colors.background.container },
-  navbar: { height: NAVBAR_HEIGHT, alignItems: 'center', justifyContent: 'center' },
-  backButton: {
-    position: 'absolute',
-    left: 12,
-    width: 32,
-    height: 40,
-    alignItems: 'flex-start',
-    justifyContent: 'center',
-    zIndex: 1,
-  },
-  backButtonPressed: { backgroundColor: colors.background.component },
-  navTitle: { color: colors.text.primary, ...typographyTokens.title18Semibold },
   scroll: { flex: 1 },
   content: { gap: 8, paddingTop: 12 },
   description: { paddingHorizontal: 16, color: colors.text.secondary, ...typographyTokens.footer12Regular },

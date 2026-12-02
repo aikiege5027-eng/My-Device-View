@@ -11,7 +11,6 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle } from 'react-native-svg';
 
-import ProjectBack from '../assets/project-back.svg';
 import HealthBadgeIcon from '../assets/project-health-badge.svg';
 import CaretDown from '../assets/caret-down-small.svg';
 import ChevronRight from '../assets/project-chevron-right.svg';
@@ -28,7 +27,7 @@ import AttentionStatus from '../assets/project-status-attention.svg';
 import HealthStatus from '../assets/project-status-health.svg';
 import RiskStatus from '../assets/project-status-risk.svg';
 import UnratedStatus from '../assets/project-status-unrated.svg';
-import { colorThemes, typographyTokens } from '@kone/mobile-design-system';
+import { NavBar, colorThemes, typographyTokens } from '@kone/mobile-design-system';
 
 export type ProjectDetailsProject = {
   address: string;
@@ -294,23 +293,7 @@ export function ProjectDetailsView({
   return (
     <SafeAreaView edges={['top']} style={styles.safeArea}>
       <StatusBar backgroundColor={colors.background.container} barStyle="dark-content" />
-      <View style={styles.navbar}>
-        <Pressable
-          accessibilityLabel="返回设备视界首页"
-          accessibilityRole="button"
-          hitSlop={12}
-          onPress={onBack}
-          style={({ pressed }) => [styles.backButton, pressed && styles.backButtonPressed]}
-        >
-          <ProjectBack
-            accessibilityElementsHidden
-            height={24}
-            importantForAccessibility="no-hide-descendants"
-            width={24}
-          />
-        </Pressable>
-        <Text accessibilityRole="header" ref={titleRef} style={styles.navTitle}>项目详情</Text>
-      </View>
+      <NavBar backAccessibilityLabel="返回设备视界首页" onBack={onBack} title="项目详情" titleRef={titleRef} />
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false} style={styles.scroll}>
         <ProjectOverview project={project} />
         <ReportSection />
@@ -325,10 +308,6 @@ const colors = colorThemes.light;
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.background.container },
-  navbar: { height: 48, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.background.container },
-  backButton: { position: 'absolute', left: 12, width: 32, height: 40, alignItems: 'flex-start', justifyContent: 'center', zIndex: 1 },
-  backButtonPressed: { backgroundColor: colors.background.component },
-  navTitle: { color: colors.text.primary, ...typographyTokens.title18Semibold },
   scroll: { flex: 1, backgroundColor: colors.background.page },
   scrollContent: { gap: 16, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 30 },
   overviewCard: { minHeight: 152, gap: 20, padding: 16, borderRadius: 6, backgroundColor: colors.background.container, shadowColor: colors.text.primary, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.15, shadowRadius: 4, elevation: 3 },
