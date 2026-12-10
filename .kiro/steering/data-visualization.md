@@ -37,7 +37,9 @@ inclusion: manual
 | 区域高亮 | `highlight={{ from, to }}`（分类下标，可为小数），稿中不显示标记点：`showMarkers={false}` |
 | X 轴对称 | `layout='mirror'`，恰好 2 个系列，`series[0]` 在下、`series[1]` 在上 |
 | 上下 X 轴 | `layout='opposed'`，恰好 2 个系列，`series[0]` 从底向上、`series[1]` 从顶向下 |
-| 数据提示框 | `tooltip` + `activeIndex` / `defaultActiveIndex` / `onActiveIndexChange`，仅 `layout='default'` |
+| 数据提示框 | `tooltip` + `activeIndex` / `defaultActiveIndex` / `onActiveIndexChange`，仅 `layout='default'` ；稀疏轴文字时用 `tooltipCategories` 给提示框完整分类名 |
+| 折线铺满宽度（稿外补充） | `edgeToEdge`，仅 `layout='default'` |
+| 水平参考线（稿外补充） | `referenceLines={[{ value, color, showValue? }]}`，虚线，`showValue` 在 y 轴标出数值，仅 `layout='default'` |
 
 - 数据：`categories` 与每个 `series[].data` 等长。密集数据里不需要显示文字的位置传空字符串。
 - 卡片宽度由父容器决定，高度默认 `320`。

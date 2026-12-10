@@ -23,6 +23,7 @@ import { colorThemes, componentTokens, typographyTokens } from '@kone/mobile-des
 
 import { v1CardPadding } from './cardLayout';
 import { DataPanelTitle as SectionTitle } from './DataPanelTitle';
+import { LoadFailedState } from './LoadFailedState';
 
 type MetricIconName =
   | 'floor'
@@ -48,6 +49,8 @@ export type Metric = {
   icon?: MetricIconName;
   direction?: 'up';
   tone?: 'default' | 'error';
+  /** 该字段没有数据：图标色块保留，数值（连同方向箭头）换成「——」。 */
+  missing?: boolean;
 };
 const realtime: Metric[] = [
   { label: '当前楼层', value: '1F [5]', icon: 'floor', direction: 'up' },
@@ -88,6 +91,33 @@ const machineRoom: Metric[] = [
   { label: '厅门B回路', value: '302', icon: 'doorCircuit', tone: 'error' },
 ];
 
+/**
+ * 「部分实时数据加载失败」场景里没有数据的字段（演示用，固定挑选，避免每次渲染随机变化）。
+ * 键为分组，值为该组里缺数据的字段名。
+ */
+const PARTIAL_MISSING_FIELDS: Record<'realtime' | 'doorA' | 'doorB' | 'machineRoom', readonly string[]> = {
+  realtime: ['运行速度', '服务模式'],
+  doorA: ['湿度', '垂直振动'],
+  doorB: ['温度'],
+  machineRoom: ['厅门B回路'],
+};
+function markMissing(data: Metric[], missingLabels: readonly string[] | undefined): Metric[] {
+  if (!missingLabels?.length) return data;
+  return data.map((item) => (missingLabels.includes(item.label) ? { ...item, missing: true } : item));
+}
+/**
+ * 没有数据时的占位：两段分开的短横线。
+ * 不用文字「——」：PingFang 下两个破折号会连成一条长线，看不出是两段，所以用两个小色块画。
+ * 与数值同色（`text.primary`），放在与数值同高（22）的行里垂直居中。
+ */
+function MissingValue({ label }: { label: string }) {
+  return (
+    <View accessibilityLabel={`${label}暂无数据`} accessible style={styles.missingValue}>
+      <View style={styles.missingDash} />
+      <View style={styles.missingDash} />
+    </View>
+  );
+}
 type MetricVariant = 'realtime' | 'sensor';
 
 function MetricIcon({ icon }: { icon: MetricIconName }) {
@@ -119,8 +149,14 @@ function MetricCard({ item, variant, width }: { item: Metric; variant: MetricVar
         {item.icon && <MetricIcon icon={item.icon} />}
       </View>
       <View style={styles.metricValueRow}>
-        <Text style={[styles.metricValue, item.tone === 'error' && styles.metricValueError]}>{displayValue}</Text>
-        {item.direction === 'up' && <IotArrowUp width={22} height={22} />}
+        {item.missing ? (
+          <MissingValue label={item.label} />
+        ) : (
+          <>
+            <Text style={[styles.metricValue, item.tone === 'error' && styles.metricValueError]}>{displayValue}</Text>
+            {item.direction === 'up' && <IotArrowUp width={22} height={22} />}
+          </>
+        )}
       </View>
     </View>
   );
@@ -162,51 +198,78 @@ function SensorGroupTitle({ children }: React.PropsWithChildren) {
  * AI 故障分析页与设备详情的 V1 版本共用这一份实现。
  */
 export function RealtimeDataPanel({
+  collapsible = true,
   compact = false,
+  loadFailed = false,
+  onRetry,
+  partialMissing = false,
+  showTitle = true,
   showTitleAccent = true,
 }: {
+  /** `false` 时传感器分组默认全部展开，且不显示「展开更多 / 收起」（设备详情 V2）。 */
+  collapsible?: boolean;
   /** 紧凑内边距（设备详情 V1 的统一卡片内边距，见 `cardLayout.ts`）。 */
   compact?: boolean;
+  /** 实时数据全部加载失败：卡片里只保留标题和加载失败插图（AI故障分析页的演示场景）。 */
+  loadFailed?: boolean;
+  onRetry?: () => void;
+  /** 部分实时数据加载失败：`PARTIAL_MISSING_FIELDS` 里的字段显示「——」（AI故障分析页的演示场景）。 */
+  partialMissing?: boolean;
+  /** 设备详情 V2 把标题换成了卡片顶部的页签，此时不再渲染「实时数据」标题。 */
+  showTitle?: boolean;
   showTitleAccent?: boolean;
 }) {
-  const [expanded, setExpanded] = useState(false);
+  const [expandedState, setExpanded] = useState(false);
+  const expanded = !collapsible || expandedState;
+  const missing = partialMissing ? PARTIAL_MISSING_FIELDS : undefined;
+
+  if (loadFailed) {
+    return (
+      <View style={[styles.dataPanel, compact && styles.compactPanel, styles.failedPanel]}>
+        {showTitle ? <SectionTitle showAccent={showTitleAccent}>实时数据</SectionTitle> : null}
+        <LoadFailedState message="实时数据加载失败" onRetry={onRetry ?? (() => {})} variant="card" />
+      </View>
+    );
+  }
 
   return (
     <View style={[styles.dataPanel, compact && styles.compactPanel]}>
       <View style={[styles.dataContent, compact && styles.compactDataContent]}>
         <View style={styles.dataCategory}>
-          <SectionTitle showAccent={showTitleAccent}>实时数据</SectionTitle>
-          <MetricGrid data={realtime} variant="realtime" />
+          {showTitle ? <SectionTitle showAccent={showTitleAccent}>实时数据</SectionTitle> : null}
+          <MetricGrid data={markMissing(realtime, missing?.realtime)} variant="realtime" />
         </View>
         {expanded && (
           <View style={[styles.sensorGroups, compact && styles.compactSensorGroups]}>
             <View style={styles.sensorGroup}>
               <SensorGroupTitle>轿门A传感器</SensorGroupTitle>
-              <MetricGrid data={doorA} variant="sensor" />
+              <MetricGrid data={markMissing(doorA, missing?.doorA)} variant="sensor" />
             </View>
             <View style={styles.sensorGroup}>
               <SensorGroupTitle>轿门B传感器</SensorGroupTitle>
-              <MetricGrid data={doorB} variant="sensor" />
+              <MetricGrid data={markMissing(doorB, missing?.doorB)} variant="sensor" />
             </View>
             <View style={styles.sensorGroup}>
               <SensorGroupTitle>机房传感器</SensorGroupTitle>
-              <MetricGrid data={machineRoom} variant="sensor" />
+              <MetricGrid data={markMissing(machineRoom, missing?.machineRoom)} variant="sensor" />
             </View>
           </View>
         )}
       </View>
-      <Pressable
-        accessibilityLabel={expanded ? '收起更多实时数据' : '展开更多实时数据'}
-        accessibilityRole="button"
-        accessibilityState={{ expanded }}
-        onPress={() => setExpanded((value) => !value)}
-        style={({ pressed }) => [styles.expandMoreButton, pressed && styles.pressed]}
-      >
-        <Text style={styles.expandMoreText}>{expanded ? '收起' : '展开更多'}</Text>
-        <View style={[styles.expandChevronFrame, expanded && styles.expandChevronOpen]}>
-          <ChevronGray width={10} height={6} />
-        </View>
-      </Pressable>
+      {collapsible ? (
+        <Pressable
+          accessibilityLabel={expanded ? '收起更多实时数据' : '展开更多实时数据'}
+          accessibilityRole="button"
+          accessibilityState={{ expanded }}
+          onPress={() => setExpanded((value) => !value)}
+          style={({ pressed }) => [styles.expandMoreButton, pressed && styles.pressed]}
+        >
+          <Text style={styles.expandMoreText}>{expanded ? '收起' : '展开更多'}</Text>
+          <View style={[styles.expandChevronFrame, expanded && styles.expandChevronOpen]}>
+            <ChevronGray width={10} height={6} />
+          </View>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -233,6 +296,8 @@ const styles = StyleSheet.create({
   metricValueRow: { minHeight: 22, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center', gap: 2 },
   metricValue: { color: colors.text.primary, ...typographyTokens.body14Semibold },
   metricValueError: { color: colors.error.default },
+  missingValue: { height: 22, flexDirection: 'row', alignItems: 'center', gap: 2 },
+  missingDash: { width: 8, height: 2, borderRadius: 1, backgroundColor: colors.text.primary },
   expandMoreButton: { minHeight: 24, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   expandMoreText: { color: colors.text.secondary, ...typographyTokens.body14Regular },
   expandChevronFrame: { width: 10, height: 6, alignItems: 'center', justifyContent: 'center' },
@@ -244,6 +309,8 @@ const styles = StyleSheet.create({
    */
   compactDataContent: { gap: 8 },
   compactSensorGroups: { gap: 8 },
+  /** 标题与失败插图的间距与「AI分析结果」「AI事件汇总」卡片的加载失败态一致（12）。 */
+  failedPanel: { gap: 12 },
   compactPanel: { paddingHorizontal: v1CardPadding.horizontal, paddingVertical: v1CardPadding.vertical },
   pressed: { opacity: 0.72 },
 });

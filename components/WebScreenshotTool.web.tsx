@@ -86,6 +86,33 @@ function waitForPaint() {
   });
 }
 
+function wait(ms: number) {
+  return new Promise<void>((resolve) => window.setTimeout(resolve, ms));
+}
+/**
+ * Pages measure widths with `onLayout` and bake them into inline pixel widths (pager cards,
+ * 4-column tiles). The capture forces a 375 layout, so on a wider browser those baked widths
+ * overflow or wrap. Lay the live target out at 375 first so every measured width is re-taken
+ * at the capture width; the returned function restores the live layout.
+ */
+async function layoutAtCaptureWidth(target: HTMLElement) {
+  if (Math.round(target.getBoundingClientRect().width) === CAPTURE_WIDTH) {
+    return () => {};
+  }
+  const { maxWidth, minWidth, width } = target.style;
+  Object.assign(target.style, {
+    maxWidth: `${CAPTURE_WIDTH}px`,
+    minWidth: `${CAPTURE_WIDTH}px`,
+    width: `${CAPTURE_WIDTH}px`,
+  });
+  // onLayout (ResizeObserver) → setState → re-render needs a few frames to settle.
+  await waitForPaint();
+  await wait(150);
+  await waitForPaint();
+  return () => {
+    Object.assign(target.style, { maxWidth, minWidth, width });
+  };
+}
 function downloadPng(blob: Blob, fileName: string) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
@@ -250,6 +277,20 @@ function hasVisibleModal() {
   });
 }
 
+/**
+ * html2canvas 1.4.1 画空输入框时，把 `placeholder` 当作输入值、用输入框自身的 `color`（正文色）绘制，
+ * 不读 `::placeholder` 的颜色，所以截图里占位文字会变成黑色。
+ * 截图前把克隆页面里空输入框的文字颜色改成它的占位颜色，画出来就与页面一致。
+ */
+function matchClonedPlaceholderColors(clonedDocument: Document) {
+  const view = clonedDocument.defaultView;
+  if (!view) return;
+  clonedDocument.querySelectorAll<HTMLInputElement>('input').forEach((input) => {
+    if (input.value.length > 0 || !input.placeholder) return;
+    const placeholderColor = view.getComputedStyle(input, '::placeholder').color;
+    if (placeholderColor) input.style.color = placeholderColor;
+  });
+}
 function stabilizeClonedModals(clonedDocument: Document) {
   clonedDocument.querySelectorAll<HTMLElement>('[aria-modal="true"]').forEach((modal) => {
     let layer: HTMLElement | null = modal;
@@ -366,6 +407,7 @@ async function renderTarget(target: HTMLElement) {
       });
       normalizeCaptureGrids(clonedTarget);
       stabilizeClonedModals(clonedDocument);
+      matchClonedPlaceholderColors(clonedDocument);
 
       const clonedElements = getElementTree(clonedTarget);
       scrollAreas.forEach(({ elementIndex, scrollHeight }) => {
@@ -517,7 +559,13 @@ export function WebScreenshotTool({ fileName, targetId }: WebScreenshotToolProps
     showStatus('正在生成截图…');
 
     try {
-      const canvas = await renderTarget(target);
+      const restoreLiveLayout = await layoutAtCaptureWidth(target);
+      let canvas: HTMLCanvasElement;
+      try {
+        canvas = await renderTarget(target);
+      } finally {
+        restoreLiveLayout();
+      }
       const blob = await canvasToBlob(canvas);
       const logicalHeight = canvas.height / CAPTURE_SCALE;
       const layerName = fileName.replace(/\.png$/i, '');

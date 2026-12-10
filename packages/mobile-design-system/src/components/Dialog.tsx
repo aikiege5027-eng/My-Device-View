@@ -2,16 +2,21 @@ import React, { PropsWithChildren, useEffect, useRef, useState, type ReactNode }
 import {
   AccessibilityInfo,
   findNodeHandle,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
+  type TextStyle,
 } from 'react-native';
 
 import { CloseMIcon } from '../icons';
-import { colorThemes, typographyTokens } from '../designTokens';
+import { Divider } from './Divider';
+import { colorThemes, componentTokens, radiusTokens, typographyTokens } from '../designTokens';
 
 /**
  * `contentBehavior=fit` 时卡片的最大高度，取 Dialog 长内容变体节点 `27360:22420`
@@ -30,6 +35,13 @@ const SCROLLBAR_OPACITY = 0.5;
  * 静态结果，不是固定值；这里只约定一个下限，避免内容极长时指示条细到看不见。
  */
 const SCROLLBAR_MIN_THUMB_HEIGHT = 24;
+/**
+ * 文字按钮 footer（`27360:21890`）总高 `56`（`16` + `H7` 行高 `24` + `16`），顶部 `0.5` 分割线包含在这 `56` 之内，
+ * 所以按钮区高 `55.5`，中间垂直分割线同长。分割线若叠在 `56` 之外，卡片高度会变成 `x.5`，
+ * 居中后 `0.5` 的横线落在半个像素上被抗锯齿糊掉，看起来就没有了。
+ */
+const TEXT_FOOTER_HEIGHT = 56;
+const TEXT_FOOTER_BUTTON_HEIGHT = TEXT_FOOTER_HEIGHT - componentTokens.divider.strokeWidth;
 
 export type DialogAction = {
   accessibilityHint?: string;
@@ -50,6 +62,18 @@ export type DialogFooter =
     }
   | {
       /**
+       * `confirm-btn=true, cancel-btn=true, button-layout=horizontal, button-theme=text`
+       * （节点 `27360:21890`）：顶部 `0.5` 分割线，两个等宽文字按钮（内边距 `20/16`、
+       * `H7 16/Semibold`，取消为 `text-color-primary`、确认为 `text-color-brand`），中间一条垂直分割线；
+       * footer 本身没有内边距，卡片内容区自己补 `24` 的下内边距。
+       */
+      buttonLayout: 'horizontal';
+      buttonTheme: 'text';
+      cancel: DialogAction;
+      confirm: DialogAction;
+    }
+  | {
+      /**
        * Figma `item/footer` 的 `confirm-btn=true, cancel-btn=false` 变体
        * （节点 `27360:21891`）：单按钮没有 `button-layout` 轴，footer 高 `88`
        * （`24` 内边距 + `40` 按钮 + `24` 内边距），按钮占满内容宽度。
@@ -59,6 +83,19 @@ export type DialogFooter =
       cancel?: never;
       confirm: DialogAction;
     };
+
+/**
+ * Figma `input=true` 变体（`title=true, content=false, input=true`，节点 `27360:22227`）的输入区：
+ * 标题下方 `16`、`bg-color-component` 底、圆角 `radius-medium`、内边距 `16/12`、`H7 16/Regular`，
+ * 占位文字为 `text-color-placeholder`。Figma 只定义了静置的占位态，没有聚焦、错误、字数限制等状态。
+ */
+export type DialogInput = {
+  /** 缺省时使用 `placeholder`。 */
+  accessibilityLabel?: string;
+  onChangeText: (text: string) => void;
+  placeholder: string;
+  value: string;
+};
 
 export type DialogProps = PropsWithChildren<{
   accessibilityLabel?: string;
@@ -70,6 +107,8 @@ export type DialogProps = PropsWithChildren<{
    */
   description?: ReactNode;
   footer?: DialogFooter;
+  /** Figma `input` 轴。传入时在标题（及正文）下方显示输入框。 */
+  input?: DialogInput;
   onClose: () => void;
   showCloseButton?: boolean;
   title: string;
@@ -87,6 +126,7 @@ type DialogContent = {
   children: ReactNode;
   description: ReactNode;
   footer: DialogFooter | undefined;
+  input: DialogInput | undefined;
   showCloseButton: boolean;
   title: string;
 };
@@ -97,6 +137,7 @@ export function Dialog({
   contentBehavior = 'fit',
   description,
   footer,
+  input,
   onClose,
   showCloseButton = true,
   title,
@@ -115,6 +156,7 @@ export function Dialog({
     children,
     description,
     footer,
+    input,
     showCloseButton,
     title,
   };
@@ -125,6 +167,7 @@ export function Dialog({
   const hasContent = shown.children != null;
   const hasFooter = shown.footer != null;
   const horizontalFooter = shown.footer?.buttonLayout === 'horizontal';
+  const textFooter = shown.footer?.buttonTheme === 'text';
   /**
    * footer 按钮的渲染顺序由 Figma 变体决定：`vertical`（`27360:21892`）确认在上、
    * 取消在下；`horizontal`（`27360:21894`）取消在左、确认在右。顺序相反，所以按
@@ -186,7 +229,12 @@ export function Dialog({
       transparent
       visible={visible}
     >
-      <View style={styles.backdrop}>
+      {/* 带输入框时让卡片避开软键盘，保证输入框和 footer 按钮仍可见（iOS；Android 由系统调整窗口）。 */}
+      <KeyboardAvoidingView
+        behavior={shown.input && Platform.OS === 'ios' ? 'padding' : undefined}
+        enabled={shown.input !== undefined}
+        style={styles.backdrop}
+      >
         <View
           accessibilityLabel={shown.accessibilityLabel ?? shown.title}
           accessibilityViewIsModal
@@ -198,18 +246,36 @@ export function Dialog({
           <View
             style={[
               styles.header,
+              shown.input && styles.headerWithInput,
+              // 文字按钮 footer 没有内边距，正文区（无 children 时即 header）自己补 24 的下内边距。
+              textFooter && !hasContent && styles.headerAboveTextFooter,
               // 既无正文滚动区也无 footer 时，没有其他区域提供下内边距，由 header 自己补齐。
               !hasContent && !hasFooter && (shown.showCloseButton
                 ? styles.headerStandalone
                 : styles.headerStandaloneWithoutClose),
             ]}
           >
-            <Text accessibilityRole="header" ref={titleRef} style={styles.title}>{shown.title}</Text>
-            {shown.description === undefined || shown.description === null ? null : (
-              typeof shown.description === 'string'
-                ? <Text style={styles.description}>{shown.description}</Text>
-                : shown.description
-            )}
+            {/* 标题与正文是一组（间距 8）；有输入框时这一组与输入框的间距为 16（`27360:22499`）。 */}
+            <View style={styles.titleGroup}>
+              <Text accessibilityRole="header" ref={titleRef} style={styles.title}>{shown.title}</Text>
+              {shown.description === undefined || shown.description === null ? null : (
+                typeof shown.description === 'string'
+                  ? <Text style={styles.description}>{shown.description}</Text>
+                  : shown.description
+              )}
+            </View>
+            {shown.input ? (
+              <TextInput
+                accessibilityLabel={shown.input.accessibilityLabel ?? shown.input.placeholder}
+                cursorColor={colors.brand.default}
+                onChangeText={shown.input.onChangeText}
+                placeholder={shown.input.placeholder}
+                placeholderTextColor={colors.text.placeholder}
+                selectionColor={colors.brand.default}
+                style={[styles.input, webFocusRingReset]}
+                value={shown.input.value}
+              />
+            ) : null}
           </View>
           {shown.showCloseButton ? (
             <Pressable
@@ -262,7 +328,34 @@ export function Dialog({
               style={[styles.scrollbarThumb, { height: thumbHeight, top: thumbTop }]}
             />
           ) : null}
-          {shown.footer ? (
+          {shown.footer && textFooter ? (
+            <View>
+              <Divider />
+              <View style={styles.textFooter}>
+                {footerButtons.map(({ action, role }, index) => (
+                  <React.Fragment key={role}>
+                    {index > 0 ? <Divider layout="vertical" length={TEXT_FOOTER_BUTTON_HEIGHT} /> : null}
+                    <Pressable
+                      accessibilityHint={action.accessibilityHint}
+                      accessibilityRole="button"
+                      onPress={action.onPress}
+                      ref={role === 'confirm' ? confirmButtonRef : undefined}
+                      style={({ pressed }) => [styles.textFooterButton, pressed && styles.textFooterButtonPressed]}
+                    >
+                      <Text
+                        style={[
+                          styles.footerButtonText,
+                          role === 'confirm' ? styles.textConfirmButtonText : styles.textCancelButtonText,
+                        ]}
+                      >
+                        {action.label}
+                      </Text>
+                    </Pressable>
+                  </React.Fragment>
+                ))}
+              </View>
+            </View>
+          ) : shown.footer ? (
             <View style={[styles.footer, horizontalFooter && styles.footerHorizontal]}>
               {footerButtons.map(({ action, role }) => (
                 <Pressable
@@ -291,12 +384,19 @@ export function Dialog({
             </View>
           ) : null}
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
 
 const colors = colorThemes.light;
+/**
+ * Figma 输入框只定义了静置态，没有聚焦描边；网页端去掉浏览器默认的聚焦轮廓，
+ * 让输入框与设计稿一致，聚焦由品牌色光标体现。
+ */
+const webFocusRingReset = Platform.OS === 'web'
+  ? ({ outlineStyle: 'none' } as unknown as TextStyle)
+  : undefined;
 
 const styles = StyleSheet.create({
   backdrop: {
@@ -340,6 +440,26 @@ const styles = StyleSheet.create({
    */
   headerStandalone: {
     paddingBottom: 24,
+  },
+  /** 标题与正文的间距 `8`；header 自身的 `gap` 只作用于这一组与输入框之间。 */
+  titleGroup: {
+    width: '100%',
+    gap: 8,
+    alignItems: 'center',
+  },
+  /** `input=true` 变体（`27360:22227` / `27360:22499`）：顶部内边距 `32`，标题（及正文）与输入框间距 `16`。 */
+  headerWithInput: {
+    gap: 16,
+    paddingTop: 32,
+  },
+  input: {
+    width: '100%',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderRadius: radiusTokens.medium,
+    backgroundColor: colors.background.component,
+    color: colors.text.primary,
+    ...typographyTokens.title16Regular,
   },
   headerStandaloneWithoutClose: {
     paddingTop: 32,
@@ -428,5 +548,32 @@ const styles = StyleSheet.create({
   },
   pressed: {
     opacity: 0.72,
+  },
+  headerAboveTextFooter: {
+    paddingBottom: 24,
+  },
+  /** 顶部 0.5 分割线由上方的 `Divider` 提供（项目规则：分割线统一用 Divider，不用 border）。 */
+  textFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  textFooterButton: {
+    minWidth: 0,
+    flex: 1,
+    height: TEXT_FOOTER_BUTTON_HEIGHT,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 20,
+    backgroundColor: colors.background.container,
+  },
+  /** Figma 未定义文字按钮的按压态，沿用组件内其他按钮的透明度反馈。 */
+  textFooterButtonPressed: {
+    opacity: 0.72,
+  },
+  textCancelButtonText: {
+    color: colors.text.primary,
+  },
+  textConfirmButtonText: {
+    color: colors.text.brand,
   },
 });

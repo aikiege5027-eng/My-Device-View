@@ -1,7 +1,10 @@
 import React from 'react';
 import { Platform, StyleSheet, Text, View, type TextStyle } from 'react-native';
-import { colorThemes, componentTokens, typographyTokens } from '@kone/mobile-design-system';
+import { Divider, colorThemes, componentTokens, typographyTokens } from '@kone/mobile-design-system';
 import { DataPanelTitle } from './DataPanelTitle';
+import { LoadFailedState } from './LoadFailedState';
+import { ReadAloudButton } from './ReadAloudButton';
+import { AiFeedbackButtons } from './AiFeedbackButtons';
 
 /** 最近一次远程呼梯的结果；尚未呼梯时为 `null`。 */
 export type AiLiftResult = 'success' | 'failure' | null;
@@ -89,12 +92,31 @@ function getAnalysis(liftResult: AiLiftResult, canRestart: boolean): AiAnalysis 
 export function AiAnalysisCard({
   canRestart,
   liftResult,
+  loadFailed = false,
+  onRetry,
 }: {
   /** 设备是否支持远程重启（KCECPUC）。 */
   canRestart: boolean;
   liftResult: AiLiftResult;
+  /** AI 内容加载失败：保留卡片与标题，正文换成加载失败插图。 */
+  loadFailed?: boolean;
+  onRetry?: () => void;
 }) {
+  if (loadFailed) {
+    return (
+      <View style={styles.card}>
+        <DataPanelTitle>AI分析结果</DataPanelTitle>
+        <LoadFailedState message="AI分析加载失败" onRetry={onRetry ?? (() => {})} variant="card" />
+      </View>
+    );
+  }
   const analysis = getAnalysis(liftResult, canRestart);
+  // 朗读顺序与卡片阅读顺序一致：原因 → 判断依据 → 建议操作（带序号）。
+  const readAloudText = [
+    analysis.cause,
+    `判断依据：${analysis.evidence.join('；')}。`,
+    `建议操作：${analysis.steps.map((step, index) => `${index + 1}，${step.label ? `${step.label}：` : ''}${step.text}`).join('。')}。`,
+  ].join('');
 
   return (
     <View style={styles.card}>
@@ -126,6 +148,12 @@ export function AiAnalysisCard({
         </View>
       </View>
       <Text style={styles.disclaimer}>以上内容由AI生成，请结合实际情况做判断。</Text>
+      {/* 底部操作行：与上方文字用分割线隔开；语音朗读 + 准确 / 不准确（设计稿 16630:6206），靠左排列。 */}
+      <Divider />
+      <View style={styles.actions}>
+        <ReadAloudButton text={readAloudText} />
+        <AiFeedbackButtons />
+      </View>
     </View>
   );
 }
@@ -185,4 +213,6 @@ const styles = StyleSheet.create({
   },
   listText: { flex: 1, minWidth: 0, color: colors.text.primary, ...typographyTokens.body14Regular },
   disclaimer: { color: colors.text.placeholder, ...typographyTokens.footer12Regular },
+  /** 设计稿两按钮间距 12，整行靠左，与卡片内容左边缘对齐（按用户要求由靠右改为靠左）。 */
+  actions: { flexDirection: 'row', justifyContent: 'flex-start', gap: 12 },
 });

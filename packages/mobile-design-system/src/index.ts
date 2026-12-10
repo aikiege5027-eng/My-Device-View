@@ -61,7 +61,7 @@ export type {
 } from './components/DateTimePicker';
 
 export { Dialog } from './components/Dialog';
-export type { DialogAction, DialogFooter, DialogProps } from './components/Dialog';
+export type { DialogAction, DialogFooter, DialogInput, DialogProps } from './components/Dialog';
 
 export { Divider } from './components/Divider';
 export type {
@@ -102,6 +102,23 @@ export type {
   PageTemplateProps,
 } from './components/PageTemplate';
 
+export { Radio, RadioButtonGroup, RadioGroup } from './components/Radio';
+export type {
+  RadioButtonGroupProps,
+  RadioButtonSize,
+  RadioButtonVariant,
+  RadioGroupProps,
+  RadioOption,
+  RadioProps,
+} from './components/Radio';
+export { Tabs } from './components/Tabs';
+export type {
+  TabsIconState,
+  TabsItem,
+  TabsProps,
+  TabsSize,
+  TabsTheme,
+} from './components/Tabs';
 export { SideBar } from './components/SideBar';
 export type {
   SideBarIconState,
@@ -156,6 +173,7 @@ export type {
   LineChartHighlight,
   LineChartLayout,
   LineChartProps,
+  LineChartReferenceLine,
   LineChartSeries,
   LineChartTheme,
 } from './charts/LineChart';

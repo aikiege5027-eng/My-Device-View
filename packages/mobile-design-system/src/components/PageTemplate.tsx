@@ -29,7 +29,11 @@ export type PageFooterActions =
 export type PageTemplateProps = PropsWithChildren<{
   backAccessibilityHint?: string;
   backAccessibilityLabel: string;
-  footer: PageFooterActions;
+  /**
+   * 底部操作区。省略时不渲染操作区，内容区直接延伸到底部安全区，
+   * 用于整页没有可执行操作的状态（如数据全部加载失败，见 docs/page-template.md）。
+   */
+  footer?: PageFooterActions;
   onBack: () => void;
   title: string;
   titleRef?: React.Ref<Text>;
@@ -58,7 +62,8 @@ function getFooterItems(footer: PageFooterActions): readonly FooterItem[] {
 
 /**
  * Shared mobile page shell defined by the Page Template Figma node.
- * Business pages provide content and one of the four supported footer variants.
+ * Business pages provide content and one of the four supported footer variants,
+ * or omit `footer` for a page state without bottom actions.
  */
 export function PageTemplate({
   backAccessibilityHint,
@@ -69,10 +74,11 @@ export function PageTemplate({
   title,
   titleRef,
 }: PageTemplateProps) {
-  const footerItems = getFooterItems(footer);
+  const footerItems = footer ? getFooterItems(footer) : null;
 
   return (
-    <SafeAreaView edges={['top', 'bottom']} style={styles.safeArea}>
+    // 无操作区时不留白色底条：底部安全区改由内容区承担，背景与内容一致。
+    <SafeAreaView edges={footerItems ? ['top', 'bottom'] : ['top']} style={styles.safeArea}>
       <StatusBar backgroundColor={colors.background.container} barStyle="dark-content" />
       <NavBar
         backAccessibilityHint={backAccessibilityHint}
@@ -81,29 +87,35 @@ export function PageTemplate({
         title={title}
         titleRef={titleRef}
       />
-      <View style={styles.content}>{children}</View>
+      {footerItems ? (
+        <View style={styles.content}>{children}</View>
+      ) : (
+        <SafeAreaView edges={['bottom']} style={styles.content}>{children}</SafeAreaView>
+      )}
 
-      <View style={styles.footer}>
-        <View style={styles.footerActions}>
-          {footerItems.map(({ action, theme }) => (
-            <View key={action.id} style={styles.actionSlot}>
-              <Button
-                accessibilityHint={action.accessibilityHint}
-                accessibilityLabel={action.accessibilityLabel}
-                block
-                disabled={action.disabled}
-                onPress={action.onPress}
-                shape="round"
-                size="medium"
-                theme={theme}
-                variant="base"
-              >
-                {action.label}
-              </Button>
-            </View>
-          ))}
+      {footerItems ? (
+        <View style={styles.footer}>
+          <View style={styles.footerActions}>
+            {footerItems.map(({ action, theme }) => (
+              <View key={action.id} style={styles.actionSlot}>
+                <Button
+                  accessibilityHint={action.accessibilityHint}
+                  accessibilityLabel={action.accessibilityLabel}
+                  block
+                  disabled={action.disabled}
+                  onPress={action.onPress}
+                  shape="round"
+                  size="medium"
+                  theme={theme}
+                  variant="base"
+                >
+                  {action.label}
+                </Button>
+              </View>
+            ))}
+          </View>
         </View>
-      </View>
+      ) : null}
     </SafeAreaView>
   );
 }

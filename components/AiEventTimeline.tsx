@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { CheckTag, Steps, colorThemes, componentTokens, typographyTokens, type StepItem } from '@kone/mobile-design-system';
 import { DataPanelTitle } from './DataPanelTitle';
+import { LoadFailedState } from './LoadFailedState';
 
 type EventKind = 'fault' | 'sn' | 'other';
 
@@ -95,11 +96,27 @@ function buildAllItems(): StepItem[] {
 }
 
 /** 「AI事件汇总」：默认展示故障代码与 SN 事件的时间线，可切换到所有事件。 */
-export function AiEventTimeline() {
+export function AiEventTimeline({
+  loadFailed = false,
+  onRetry,
+}: {
+  /** AI 内容加载失败：只保留卡片标题，筛选、说明与时间线换成加载失败插图。 */
+  loadFailed?: boolean;
+  onRetry?: () => void;
+} = {}) {
   const [view, setView] = useState<TimelineView>('key');
   const keyItems = useMemo(buildKeyItems, []);
   const allItems = useMemo(buildAllItems, []);
   const items = view === 'key' ? keyItems : allItems;
+
+  if (loadFailed) {
+    return (
+      <View style={styles.card}>
+        <DataPanelTitle>AI事件汇总</DataPanelTitle>
+        <LoadFailedState message="AI分析加载失败" onRetry={onRetry ?? (() => {})} variant="card" />
+      </View>
+    );
+  }
 
   return (
     <View style={styles.card}>

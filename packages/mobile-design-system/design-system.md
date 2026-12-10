@@ -27,6 +27,8 @@
 | 标签 Tag | [China Design System for Mobile · Tag](https://www.figma.com/design/EwHKttY9aJIOS7TM3RqGoW/China-Design-system-for-mobile?node-id=24386-5275) | `24386:5275` | 以 Figma 节点当前发布定义为准，读取于 2026-09-04 |
 | 输入框 Input | [China Design System for Mobile · Input](https://www.figma.com/design/EwHKttY9aJIOS7TM3RqGoW/China-Design-system-for-mobile?node-id=24386-5249) | 规范页 `24386:5249`、`Extension 特殊样式`（标签外置输入框）组件集 `21293:905` | 本包尚未实现 Input 组件。当前只读取了 `Extension` 无标签/无图标/无单位一列的 `state=Default`（`21305:786`）与 `state=action` / `state=fill`（`21305:792` / `21305:800`），读取于 2026-10-10：静置态为 `1` 的 `component-border` 描边；激活态为 `1.5` 的 `brand-color` 描边 + `Light/Shadow/1`（`0 2 5 rgba(0,0,0,0.1)`）+ 品牌色输入线（即文本光标）。其余变体、尺寸档与 `Finish` / `error` 状态尚未读取。页面侧实现见消费项目 `components/FaultMessageFilterView.tsx` |
 | 侧边栏 SideBar | [China Design System for Mobile · SideBar](https://www.figma.com/design/EwHKttY9aJIOS7TM3RqGoW/China-Design-system-for-mobile?node-id=24787-18812) | 规范页 `24787:18812`、组件集 `27264:20884`、`item/line` `24787:18927`、`item/tag` `27264:20748` | 主组件集 4 个变体（`theme` × `icon`），两个 item 组件集各 12 个变体（`select` × `badge` × `icon` × `disable`），读取于 2026-10-10；项目实现见 `src/components/SideBar.tsx` |
+| 单选框 Radio | [China Design System for web · Radio](https://www.figma.com/design/b5cc1y3jzLmOQkpa8vz5AX/China-Design-system-for-web?node-id=43606-304677) | 规范页 `43606:304677`、`item/unit/radio` `43606:305577`、`Radio 单选` `43606:305593`、`Radio-Group` `43606:305609`、`radioButton-Group` `43606:304883`、单项 `.master/radioGroup` `43606:304792` | 来自 Web 设计系统文件（移动端文件无 Radio）；按钮组为 `variants`（outline / default-filled / primary-filled）× 3 尺寸 × 2–8 项，读取于 2026-12-04；项目实现见 `src/components/Radio.tsx`、`docs/radio.md` |
+| 选项卡 Tabs | [China Design System for Mobile · Tabs](https://www.figma.com/design/EwHKttY9aJIOS7TM3RqGoW/China-Design-system-for-mobile?node-id=24386-5243) | 规范页 `24386:5243`、组件集 `27382:26465`、`item/*` 8 个行组件集（见 `docs/tabs.md`） | 当前包含 272 个变体（`theme` × `size` × `item` × `icon` × `bottomline` × `isometric`），读取于 2026-12-04；项目实现见 `src/components/Tabs.tsx` |
 | 折叠面板 Collapse | [China Design System for Mobile · Collapse](https://www.figma.com/design/EwHKttY9aJIOS7TM3RqGoW/China-Design-system-for-mobile?node-id=24386-5265) | `24386:5265` | 当前包含 Collapse 16 个变体与 CollapseGroup 8 个变体，读取于 2026-09-09；项目实现见 `src/components/Collapse.tsx` |
 | 弹窗 Dialog | [China Design System for Mobile · Dialog](https://www.figma.com/design/EwHKttY9aJIOS7TM3RqGoW/China-Design-system-for-mobile?node-id=24386-5278) | `24386:5278` | 以 Figma 节点当前发布定义为准 |
 | 分割线 Divider | [China Design System for Mobile · Divider](https://www.figma.com/design/EwHKttY9aJIOS7TM3RqGoW/China-Design-system-for-mobile?node-id=24385-5233) | 规范页 `24385:5233`、组件集 `26625:6299`、用例说明 `24387:5960` | 当前包含 10 个变体（`dashed` × `layout` × `align` × `content`），读取于 2026-09-10；项目实现见 `src/components/Divider.tsx` |
@@ -44,6 +46,7 @@ Figma file keys：
 - My Device View：`HKQhWrp0DNySYHyfHRNMZ8`
 - 客户直通车 myKONE Mobile：`KtLWOchDRkeG5rEx7kCkLe`
 - China Data Visualization：`f4nG73gc9qgxn2vwk0GElY`
+- China Design System for web：`b5cc1y3jzLmOQkpa8vz5AX`
 
 ## Icon
 
@@ -154,6 +157,8 @@ Typography 采用语义层级组织：
 | Progress 进度条 | `docs/progress.md` |
 | Fab 悬浮按钮 | `docs/fab.md` |
 | SideBar 侧边栏 | `docs/side-bar.md` |
+| Tabs 选项卡 | `docs/tabs.md` |
+| Radio / RadioGroup / RadioButtonGroup 单选框 | `docs/radio.md` |
 | LineChart 折线图（数据可视化） | `docs/line-chart.md` |
 
 ## 后续规范补充约定

@@ -40,6 +40,9 @@ import { HelpCenterView } from './components/HelpCenterView';
 import { MoreActionsView, type MoreActionId } from './components/MoreActionsView';
 import { MyDeviceHomeView } from './components/MyDeviceHomeView';
 import { readDevState, writeDevState } from './components/devPersist';
+import { SideVersionSwitcher, type SideVersionOption } from './components/SideVersionSwitcher';
+import { LoadFailedState } from './components/LoadFailedState';
+import { MaintenanceAssistantEntry } from './components/MaintenanceAssistantEntry';
 import { MetricGrid, RealtimeDataPanel } from './components/RealtimeDataPanel';
 import {
   Dialog,
@@ -59,8 +62,8 @@ const LIGHT_BLUE = '#F3F6FE';
 const MUTED = '#717A80';
 const ONE_HOUR_MS = 60 * 60 * 1000;
 
-type LiftScenario = 'success' | 'failure' | 'occupied' | 'weightUnavailable' | 'markedFloorUnavailable';
-type LiftDialog = 'hidden' | 'scenario' | 'confirm' | 'progress' | 'progressError' | 'success' | 'failure' | 'occupied' | 'weightUnavailable' | 'markedFloorUnavailable';
+type LiftScenario = 'success' | 'failure' | 'occupied' | 'weightUnavailable' | 'markedFloorUnavailable' | 'disconnected';
+type LiftDialog = 'hidden' | 'scenario' | 'confirm' | 'progress' | 'progressError' | 'success' | 'failure' | 'occupied' | 'weightUnavailable' | 'markedFloorUnavailable' | 'disconnected';
 type RestartScenario = 'success' | 'failure';
 type RestartDialog = 'hidden' | 'scenario' | 'confirm' | 'progress' | 'progressError' | 'success' | 'failure';
 type DeviceType = 'KCECPUC' | 'LCE';
@@ -279,6 +282,12 @@ function LiftFlowDialog({
                 <View style={styles.scenarioCopy}><Text style={styles.scenarioTitle}>标记楼层无法获取</Text><Text style={styles.scenarioDescription}>演示标记楼层缺失并阻止远程操作</Text></View>
                 <Text style={styles.scenarioChevron}>›</Text>
               </Pressable>
+              <View style={styles.scenarioDivider} />
+              <Pressable onPress={() => onSelectScenario('disconnected')} style={({ pressed }) => [styles.scenarioOption, pressed && styles.pressed]}>
+                <View style={[styles.scenarioIcon, styles.scenarioWarningIcon]}><Text style={styles.scenarioWarningMark}>!</Text></View>
+                <View style={styles.scenarioCopy}><Text style={styles.scenarioTitle}>设备断连，无法呼梯</Text><Text style={styles.scenarioDescription}>演示设备断连并阻止远程呼梯</Text></View>
+                <Text style={styles.scenarioChevron}>›</Text>
+              </Pressable>
             </View>
             <View style={styles.scenarioCancelWrap}><DialogButton variant="secondary" onPress={onCancel}>取消</DialogButton></View>
           </View>
@@ -298,7 +307,7 @@ function LiftFlowDialog({
         ) : (
           <View style={styles.dialogCard}>
             <View style={styles.dialogContent}>
-              <Text style={styles.dialogTitle}>{mode === 'confirm' ? '远程呼梯确认' : mode === 'success' ? '远程呼梯成功' : mode === 'occupied' ? '检测到轿厢内有人' : mode === 'weightUnavailable' ? '称重数据无法获取' : mode === 'markedFloorUnavailable' ? '标记楼层无法获取' : '远程呼梯失败'}</Text>
+              <Text style={styles.dialogTitle}>{mode === 'confirm' ? '远程呼梯确认' : mode === 'success' ? '远程呼梯成功' : mode === 'occupied' ? '检测到轿厢内有人' : mode === 'weightUnavailable' ? '称重数据无法获取' : mode === 'markedFloorUnavailable' ? '标记楼层无法获取' : mode === 'disconnected' ? '当前无法呼梯' : '远程呼梯失败'}</Text>
               {mode === 'confirm' && (
                 <View accessibilityRole="alert" style={styles.operationLimitNotice}>
                   <NoticeWarning width={22} height={22} />
@@ -316,6 +325,8 @@ function LiftFlowDialog({
                         ? '系统无法获取电梯称重数据，出于安全考虑，无法远程操作'
                         : mode === 'markedFloorUnavailable'
                           ? '系统无法获取标记楼层，出于安全考虑，无法远程操作。'
+                        : mode === 'disconnected'
+                          ? '当前设备断连，暂无法远程操作，请稍后再试。'
                         : '电梯未响应远程呼梯，可再次呼梯，或尝试远程重启（重启含自动呼梯）。'}
               </Text>
             </View>
@@ -609,7 +620,33 @@ function DeviceView({
   const dataScrollRef = useRef<ScrollView>(null);
   // 呼梯结果确认后，模拟 AI 重新分析的刷新态：遮住内容，回到顶部后再露出新结果。
   const [aiRefreshing, setAiRefreshing] = useState(false);
+  // 演示用的页面场景（右侧悬浮的场景切换），开发预览刷新后保持上次选择。
+  const [aiPageScenario, setAiPageScenario] = useState<AiPageScenario>(() => {
+    const stored = readDevState<string>('aiPageScenario', 'loaded');
+    return aiPageScenarioOptions.some((option) => option.value === stored) ? (stored as AiPageScenario) : 'loaded';
+  });
+  useEffect(() => writeDevState('aiPageScenario', aiPageScenario), [aiPageScenario]);
+  /**
+   * 切换演示场景（含各失败态里的「重试」）都从头开始：远程重启回到禁用（需先远程呼梯一次才激活），
+   * 操作记录清空，AI 分析回到呼梯前的内容。每小时次数上限的计数不重置。
+   */
+  const changeAiPageScenario = (next: AiPageScenario) => {
+    setAiPageScenario(next);
+    setRestartEnabled(false);
+    setRecords([]);
+  };
   const aiRefreshTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // 右侧「维保助手」悬浮入口：默认收起，滑动页面时展开，停止滑动一段时间后再收起。
+  const [assistantExpanded, setAssistantExpanded] = useState(false);
+  const assistantCollapseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const expandAssistantWhileScrolling = () => {
+    setAssistantExpanded(true);
+    if (assistantCollapseTimer.current) clearTimeout(assistantCollapseTimer.current);
+    assistantCollapseTimer.current = setTimeout(() => {
+      assistantCollapseTimer.current = null;
+      setAssistantExpanded(false);
+    }, ASSISTANT_COLLAPSE_DELAY_MS);
+  };
   const deviceDetailsBackRef = useRef<View>(null);
   const pendingPageFocus = useRef<'detail' | 'projectDetails' | 'exportReportSettings' | null>(
     project ? 'projectDetails' : null,
@@ -631,6 +668,7 @@ function DeviceView({
     if (liftLimitResetTimer.current) clearTimeout(liftLimitResetTimer.current);
     if (restartLimitResetTimer.current) clearTimeout(restartLimitResetTimer.current);
     if (aiRefreshTimer.current) clearTimeout(aiRefreshTimer.current);
+    if (assistantCollapseTimer.current) clearTimeout(assistantCollapseTimer.current);
   }, []);
 
   useEffect(() => {
@@ -702,7 +740,7 @@ function DeviceView({
   };
 
   const acknowledgeResult = () => {
-    if (liftDialog === 'occupied' || liftDialog === 'weightUnavailable' || liftDialog === 'markedFloorUnavailable') {
+    if (liftDialog === 'occupied' || liftDialog === 'weightUnavailable' || liftDialog === 'markedFloorUnavailable' || liftDialog === 'disconnected') {
       setLiftDialog('hidden');
       return;
     }
@@ -732,7 +770,8 @@ function DeviceView({
 
   const selectScenario = (scenario: LiftScenario) => {
     setLiftScenario(scenario);
-    setLiftDialog(scenario === 'occupied' || scenario === 'weightUnavailable' || scenario === 'markedFloorUnavailable' ? scenario : 'confirm');
+    // 这些场景在执行前就被拦下：直接显示对应的提示弹窗（「我知道了」关闭），不进入确认与进度，也不记操作记录。
+    setLiftDialog(scenario === 'occupied' || scenario === 'weightUnavailable' || scenario === 'markedFloorUnavailable' || scenario === 'disconnected' ? scenario : 'confirm');
   };
 
   const openLiftScenario = () => {
@@ -747,7 +786,12 @@ function DeviceView({
     } else {
       setLiftAttemptNumber(1);
     }
-    setLiftDialog('scenario');
+    if (SHOW_LIFT_SCENARIO_PICKER) {
+      setLiftDialog('scenario');
+    } else {
+      // 场景选择暂时关闭：直接按「远程呼梯成功」进入确认弹窗。
+      selectScenario('success');
+    }
   };
 
   const startRemoteRestart = () => {
@@ -963,7 +1007,8 @@ function DeviceView({
       <PageTemplate
         backAccessibilityHint="返回工单明细"
         backAccessibilityLabel="返回工单明细"
-        footer={footerActions}
+        // 「全部加载失败」场景没有可执行的操作，整块底部按钮区移除。
+        footer={aiPageScenario === 'loadFailed' ? undefined : footerActions}
         onBack={onBack}
         title="AI故障分析"
         titleRef={cloudDataTitleRef}
@@ -998,38 +1043,92 @@ function DeviceView({
           <Text style={styles.debugDescription}>门锁回路瞬时断开，轿厢停于非平层</Text>
         </View>
 
-        <View style={styles.dataScrollWrap}>
-          <ScrollView
-            ref={dataScrollRef}
-            contentContainerStyle={styles.dataScrollContent}
-            // 刷新遮罩盖住内容期间禁止滚动；web 上会变为 overflow: hidden，
-            // 截图工具因此不再把遮罩下的长内容展开，刷新态按 812 截取。
-            scrollEnabled={!aiRefreshing}
-            showsVerticalScrollIndicator={false}
-            style={styles.dataScroll}
-          >
-            <AiAnalysisCard
-              canRestart={deviceType === 'KCECPUC'}
-              liftResult={records.find((record) => record.type === 'lift')?.result ?? null}
-            />
-            <RealtimeDataPanel />
-            <AiEventTimeline />
-            <OperationRecordsContent records={records} />
-          </ScrollView>
-          {aiRefreshing ? (
-            <View accessibilityLiveRegion="polite" accessibilityLabel="AI 正在重新分析" style={styles.aiRefreshOverlay}>
-              <ActivityIndicator color={colorThemes.light.brand.default} />
-              <Text style={styles.aiRefreshText}>AI 正在重新分析…</Text>
-            </View>
-          ) : null}
-        </View>
+        {/* 「全部加载失败」场景：保留顶部标题区，下方内容整体换成加载失败的空状态。 */}
+        {aiPageScenario === 'loadFailed' ? (
+          <View style={styles.loadFailedBody}>
+            <LoadFailedState onRetry={() => changeAiPageScenario('loaded')} />
+          </View>
+        ) : (
+          <View style={styles.dataScrollWrap}>
+            <ScrollView
+              ref={dataScrollRef}
+              contentContainerStyle={styles.dataScrollContent}
+              // 刷新遮罩盖住内容期间禁止滚动；web 上会变为 overflow: hidden，
+              // 截图工具因此不再把遮罩下的长内容展开，刷新态按 812 截取。
+              onScroll={expandAssistantWhileScrolling}
+              scrollEnabled={!aiRefreshing}
+              scrollEventThrottle={16}
+              showsVerticalScrollIndicator={false}
+              style={styles.dataScroll}
+            >
+              <AiAnalysisCard
+                canRestart={deviceType === 'KCECPUC'}
+                liftResult={records.find((record) => record.type === 'lift')?.result ?? null}
+                loadFailed={aiPageScenario === 'aiLoadFailed'}
+                onRetry={() => changeAiPageScenario('loaded')}
+              />
+              <RealtimeDataPanel
+                partialMissing={aiPageScenario === 'realtimePartialFailed'}
+              />
+              <AiEventTimeline
+                loadFailed={aiPageScenario === 'aiLoadFailed'}
+                onRetry={() => changeAiPageScenario('loaded')}
+              />
+              <OperationRecordsContent records={records} />
+            </ScrollView>
+            {aiRefreshing ? (
+              <View accessibilityLiveRegion="polite" accessibilityLabel="AI 正在重新分析" style={styles.aiRefreshOverlay}>
+                <ActivityIndicator color={colorThemes.light.brand.default} />
+                <Text style={styles.aiRefreshText}>AI 正在重新分析…</Text>
+              </View>
+            ) : null}
+          </View>
+        )}
       </PageTemplate>
+      {/* 演示用的场景切换：悬浮在页面右侧，默认收起，不出现在截图里。 */}
+      <SideVersionSwitcher
+        accessibilityLabel="页面场景切换"
+        handleLabel="场景切换"
+        itemName="场景"
+        onChange={changeAiPageScenario}
+        options={aiPageScenarioOptions}
+        side="left"
+        top="47%"
+        value={aiPageScenario}
+      />
+      {/* 维保助手悬浮入口：贴页面右缘，默认收起，滑动页面时展开。 */}
+      <View pointerEvents="box-none" style={styles.assistantEntryLayer}>
+        {/* 维保助手内容页暂不添加，入口先不响应点击。 */}
+        <MaintenanceAssistantEntry expanded={assistantExpanded} />
+      </View>
 
       {actionDialogs}
     </>
   );
 }
 
+/**
+ * AI故障分析页的演示场景，由页面右侧的场景切换选择。
+ * `loaded`：全部加载完成，即目前的页面。
+ * `loadFailed`：全部加载失败，标题区保留，下方只显示加载失败空状态（插图取自 myKONE Mobile 空状态 6677:54937），点「重试」回到 `loaded`。
+ * `aiLoadFailed`：AI加载失败，「AI分析结果」「AI事件汇总」两张卡片只留标题、正文换成加载失败插图；实时数据、操作记录与底部按钮照常，点「重试」回到 `loaded`。
+ * `realtimePartialFailed`：部分实时数据加载失败，实时数据里固定几项字段（见 `RealtimeDataPanel` 的 `PARTIAL_MISSING_FIELDS`）的图标与数值换成「——」，其余照常。
+ * 新增场景时在此加值与选项，再在页面里按场景分支渲染。
+ */
+type AiPageScenario = 'loaded' | 'loadFailed' | 'aiLoadFailed' | 'realtimePartialFailed';
+const aiPageScenarioOptions: readonly SideVersionOption<AiPageScenario>[] = [
+  { label: '全部加载完成', value: 'loaded' },
+  { label: '全部加载失败', value: 'loadFailed' },
+  { label: 'AI加载失败', value: 'aiLoadFailed' },
+  { label: '部分实时数据加载失败', value: 'realtimePartialFailed' },
+];
+/**
+ * 点「远程呼梯」时是否先弹「选择演示场景」（成功 / 失败 / 轿厢有人 / 称重或标记楼层无法获取）。
+ * 曾暂时关闭（固定走「远程呼梯成功」），已按用户要求恢复；改为 false 即跳过场景选择。
+ */
+const SHOW_LIFT_SCENARIO_PICKER = true;
+/** 停止滑动后，维保助手入口保持展开的时长，之后收起。 */
+const ASSISTANT_COLLAPSE_DELAY_MS = 1500;
 /** 模拟 AI 重新分析的刷新时长。 */
 const AI_REFRESH_MS = 1200;
 
@@ -1215,6 +1314,9 @@ const styles = StyleSheet.create({
   controllerTagText: { color: BLUE, fontSize: 12, lineHeight: 20, fontWeight: '500' },
   debugDescription: { color: '#141414', fontSize: 14, lineHeight: 22 },
   dataScrollWrap: { flex: 1, minHeight: 0 },
+  loadFailedBody: { flex: 1, backgroundColor: colorThemes.light.background.page },
+  /** 维保助手入口的定位层：贴右缘，竖直位置在屏幕 60% 处再往下 80（按用户要求两次各下移 40）。 */
+  assistantEntryLayer: { position: 'absolute', top: '60%', right: 0, marginTop: 80 },
   aiRefreshOverlay: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center', gap: 12, backgroundColor: colorThemes.light.background.page },
   aiRefreshText: { color: colorThemes.light.text.secondary, ...typographyTokens.body14Regular },
   dataScroll: { flex: 1, backgroundColor: colorThemes.light.background.page },

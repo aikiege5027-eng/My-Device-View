@@ -56,7 +56,8 @@
 | `confirm-btn=true, cancel-btn=true, button-layout=vertical, button-theme=base` | `27360:21892` | 已实现 |
 | `confirm-btn=true, cancel-btn=true, button-layout=horizontal, button-theme=base` | `27360:21894` | 已实现 |
 | `confirm-btn=true, cancel-btn=false, button-theme=base` | `27360:21891` | 已实现 |
-| 仅 `cancel-btn=true`、`button-theme=text`、两个按钮都隐藏 | `27360:21889` / `27360:21890` 等 | 未实现 |
+| `confirm-btn=true, cancel-btn=true, button-layout=horizontal, button-theme=text` | `27360:21890` | 已实现（读取于 2026-12-09）：顶部 `0.5` `component-stroke` 分割线；两个等宽文字按钮高 `56`（内边距 `20/16`、`H7 16/Semibold`），取消 `text-color-primary`、确认 `text-color-brand`，中间为 Divider 垂直线（长 `56`）；footer 无内边距，内容区补 `24` 下内边距。Figma 未定义按压态，沿用 `0.72` 透明度 |
+| 其余 `button-theme=text` 变体、仅 `cancel-btn=true`、两个按钮都隐藏 | `27360:21888` / `27360:21893` / `27360:21887` / `27360:21889` / `27360:21902` | 未实现 |
 
 - 双按钮两种布局的**顺序相反**：`vertical` 确认在上、取消在下；`horizontal` 取消在左、确认在右，两个按钮等宽分配剩余宽度（`flex:1`），间距与内边距同为 `12` / `24`。实现按布局组装渲染顺序，不得写死。
 
@@ -68,4 +69,8 @@
 - `children` 的正文滚动区按长内容变体（节点 `27360:22420`）的 `scrollbar` 自绘滚动指示条：宽 `4`、圆角 `2`、`component-border` 50% 透明度、距卡片右边缘 `16`，并关掉平台自带的滚动条避免两条叠加。Figma 给的 `64` 长度是该示例内容量下的静态结果，实现按「可视高度 / 内容高度」等比计算并约定一个下限；指示条是纯装饰，从无障碍树中隐藏且不吃触摸事件。
 - `contentBehavior=fit` 的卡片贴合内容，最大高度取该长内容变体节点自身的 `400`，超出后只滚动正文区；`contentBehavior=scroll` 仍为固定 `540`（`components/DeviceDynamicsDialog.tsx` 在用）。`400` 的上限覆盖了卡片的 `86%` 视口保护，因此假定视口高度大于 `400`。
 - `visible` 转 false 后 `Modal` 还有 250ms 淡出。调用方普遍把「显示哪份内容」和 `visible` 绑在同一份状态上，因此组件会锁存最后一次可见时的内容（title / description / children / footer / close 按钮）并在淡出期间继续渲染，避免淡出播放的是一张被清空的空白卡片。
-- `input` 与 `image` 两个轴尚未实现；扩展前必须先回到 Figma 核实。
+- `input` 轴已实现 `title=true, content=false, input=true`（节点 `27360:22227`，读取于 2026-12-09）：通过 `input`（`DialogInput`：`placeholder`、`value`、`onChangeText`、可选 `accessibilityLabel`）开启。输入框位于标题（及正文）下方，间距 `16`；`bg-color-component` 底、圆角 `radius-medium`（`6`）、内边距 `16/12`、`H7 16/Regular`，占位文字 `text-color-placeholder`，输入文字 `text-color-primary`，光标为品牌色。带输入框时内容区顶部内边距为 `32`（该变体的 `wrapper` 为 `pt-32 / pb-24`；`pb-24` 由 footer 的 `24` 内边距承担）。Figma 只定义了单行静置态，没有聚焦描边、错误、字数限制、多行等状态；网页端去掉了浏览器默认聚焦轮廓。卡片用 `KeyboardAvoidingView` 避让软键盘（iOS `padding`，Android 依赖系统调整窗口，未在真机验证）。
+  - 输入类示例（`27360:22499` / `27360:22500`）的 footer 为 `button-theme=text`。当前用法：AI故障分析页「不准确」反馈（`components/AiFeedbackButtons.tsx`）。
+  - `27360:22499` 为 `content=true`：标题与正文为一组（间距 `8`），该组与输入框间距 `16`；实现中标题与正文包在 `titleGroup` 里，`description` 与 `input` 可同时使用。
+  - 本包尚无统一 Input 组件（见注册表「输入框 Input」），输入框样式暂时内置在 Dialog 中；落地 Input 组件后应改为复用。
+- `image` 轴尚未实现；扩展前必须先回到 Figma 核实。

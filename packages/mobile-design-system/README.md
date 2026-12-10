@@ -7,7 +7,7 @@ KONE Mobile 项目共享的 React Native / Expo 设计系统包。组件、Token
 当前 `0.1.x` 稳定导出：
 
 - 基础组件：`Button`、`Fab`、`Link`、`Checkbox`、`CheckboxGroup`、`Tag`、`CheckTag`、`Divider`
-- 组合组件：`FilterBar`、`SideBar`、`Picker`、`NavBar`、`PageTemplate`、`Dialog`、`BottomSheet`、`Steps`、`Progress`、`Collapse`、`CollapseGroup`
+- 组合组件：`FilterBar`、`SideBar`、`Tabs`、`Radio`、`RadioGroup`、`RadioButtonGroup`、`Picker`、`NavBar`、`PageTemplate`、`Dialog`、`BottomSheet`、`Steps`、`Progress`、`Collapse`、`CollapseGroup`
 - 移动端操作面板：`ActionSheet`、`DateTimePicker`、`Cascader`、`Calendar`（面板本体不含遮罩与动效，需由 `BottomSheet` 宿主承载）
 - 数据可视化：`LineChart`（12 种折线图形态，Light / Dark；源码在 `src/charts`，规范见 `docs/line-chart.md`）
 - Token：`colorThemes`、`typographyTokens`、`radiusTokens`、`componentTokens`、`chartTokens`

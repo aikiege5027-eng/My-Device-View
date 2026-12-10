@@ -32,8 +32,10 @@ import ReportWave from '../assets/report-wave.svg';
 import { NavBar, colorThemes, componentTokens, typographyTokens } from '@kone/mobile-design-system';
 
 import { DeviceEventsPanel } from './DeviceEventsPanel';
-import { v1CardPadding } from './cardLayout';
+import { DeviceDataTabsCard } from './DeviceDataTabsCard';
 import { DeviceEventsView } from './DeviceEventsView';
+import { DeviceStatisticsCard } from './DeviceStatisticsCard';
+import { PressAnywhereRoot } from './pressAnywhere';
 import { LatestDeviceEventsCard } from './LatestDeviceEventsCard';
 import { readDevState, writeDevState } from './devPersist';
 import { RealtimeDataPanel } from './RealtimeDataPanel';
@@ -41,10 +43,14 @@ import { SideVersionSwitcher, type SideVersionOption } from './SideVersionSwitch
 
 type DetailTab = 'realtime' | 'trend' | 'summary' | 'events';
 /** 改版探索：`current` 是目前的页面；`v1` 保留顶部概览卡片，下方依次是「设备最新事件」（只列最新几条，所有事件进专门页面）「实时数据」（AI 故障分析页同款，默认收起、可展开更多）「数据统计」三张卡片。 */
-type DetailsVersion = 'current' | 'v1';
+/** `v2`：在 V1 基础上把「实时数据」「设备统计」合进一张卡片，用页签并列切换。 */
+/** `v3`：当前版本的页签结构不变，只把「设备事件」页签移到「实时状态」之后。 */
+type DetailsVersion = 'current' | 'v1' | 'v2' | 'v3';
 const versionOptions: readonly SideVersionOption<DetailsVersion>[] = [
   { label: '当前版本', value: 'current' },
   { label: 'V1', value: 'v1' },
+  { label: 'V2', value: 'v2' },
+  { label: 'V3', value: 'v3' },
 ];
 /**
  * 发布到 GitHub Pages 的构建（`build:pages`）设置 `EXPO_PUBLIC_HIDE_EXPLORATIONS=1`：
@@ -64,6 +70,9 @@ const tabs: readonly { id: DetailTab; label: string }[] = [
   { id: 'summary', label: '数据统计' },
   { id: 'events', label: '设备事件' },
 ];
+/** V3 的页签顺序：实时状态、设备事件、日在线率趋势、数据统计。 */
+const v3TabOrder: readonly DetailTab[] = ['realtime', 'events', 'trend', 'summary'];
+const v3Tabs = v3TabOrder.map((id) => tabs.find((tab) => tab.id === id)!);
 
 const doorASensors: readonly SensorValue[] = [
   { label: '温度', value: '23.5', unit: '℃' },
@@ -471,8 +480,7 @@ function TrendPanel() {
   );
 }
 
-/** `compact`：V1 的卡片统一内边距（见 `cardLayout.ts`），当前版本的页签面板仍是 16。 */
-function SummaryPanel({ compact = false }: { compact?: boolean }) {
+function SummaryPanel() {
   const summaries = [
     ['累计运行', '286h'],
     ['运行次数', '1842'],
@@ -480,11 +488,11 @@ function SummaryPanel({ compact = false }: { compact?: boolean }) {
     ['健康评分', '88分'],
   ];
   return (
-    <View style={[styles.detailPanel, compact && styles.compactPanel]}>
+    <View style={styles.detailPanel}>
       <Text accessibilityRole="header" style={styles.panelHeading}>本月设备统计</Text>
       <View style={styles.summaryGrid}>
         {summaries.map(([label, value]) => (
-          <View key={label} style={[styles.summaryCard, compact && styles.compactSummaryCard]}>
+          <View key={label} style={styles.summaryCard}>
             <Text style={styles.summaryLabel}>{label}</Text>
             <Text style={styles.summaryValue}>{value}</Text>
           </View>
@@ -530,14 +538,15 @@ export function DeviceDetailsView({ backButtonRef, onBack }: DeviceDetailsViewPr
         title="设备详情"
       />
 
-      <View style={styles.body}>
+      {/* 页面根部捕获触摸，供图表气泡等「点空白处关闭」使用。 */}
+      <PressAnywhereRoot style={styles.body}>
         <ScrollView
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
           style={styles.scroll}
         >
           <DeviceOverview />
-          {version === 'current' ? (
+          {version === 'current' || version === 'v3' ? (
             <>
               <ScrollView
                 accessibilityRole="tablist"
@@ -545,7 +554,7 @@ export function DeviceDetailsView({ backButtonRef, onBack }: DeviceDetailsViewPr
                 horizontal
                 showsHorizontalScrollIndicator={false}
               >
-                {tabs.map((tab) => {
+                {(version === 'v3' ? v3Tabs : tabs).map((tab) => {
                   const selected = tab.id === activeTab;
                   return (
                     <Pressable
@@ -563,11 +572,17 @@ export function DeviceDetailsView({ backButtonRef, onBack }: DeviceDetailsViewPr
               <View style={styles.panelWrap}><DetailContent tab={activeTab} /></View>
             </>
           ) : (
-            // V1：三张卡片纵向排列，间距沿用 AI 故障分析页的卡片间距。
+            // V1：三张卡片纵向排列，间距沿用 AI 故障分析页的卡片间距；V2 把后两张合成一张页签卡片。
             <View style={styles.cardStack}>
               <LatestDeviceEventsCard onOpenAllEvents={() => setShowAllEvents(true)} />
-              <RealtimeDataPanel compact showTitleAccent={false} />
-              <SummaryPanel compact />
+              {version === 'v2' ? (
+                <DeviceDataTabsCard />
+              ) : (
+                <>
+                  <RealtimeDataPanel compact showTitleAccent={false} />
+                  <DeviceStatisticsCard />
+                </>
+              )}
             </View>
           )}
         </ScrollView>
@@ -575,7 +590,7 @@ export function DeviceDetailsView({ backButtonRef, onBack }: DeviceDetailsViewPr
         {SHOW_EXPLORATIONS ? (
           <SideVersionSwitcher onChange={setVersion} options={versionOptions} value={version} />
         ) : null}
-      </View>
+      </PressAnywhereRoot>
     </SafeAreaView>
   );
 }
@@ -677,8 +692,6 @@ const styles = StyleSheet.create({
   activeTabText: { color: colors.text.brand, fontWeight: '600' },
   panelWrap: { paddingHorizontal: 16 },
   /** 两列等分并撑满卡片内容宽度（默认的 47% 宽度右侧留不齐）。 */
-  compactSummaryCard: { width: 'auto', flexBasis: '45%', flexGrow: 1 },
-  compactPanel: { paddingHorizontal: v1CardPadding.horizontal, paddingVertical: v1CardPadding.vertical },
   cardStack: { gap: componentTokens.dataPanel.cardGap, paddingHorizontal: 16 },
   /** Figma `15390:18719`：16 内边距，标题、各行卡片之间统一隔 16。 */
   detailPanel: { gap: 16, padding: 16, borderRadius: 12, backgroundColor: colors.background.container },

@@ -8,11 +8,13 @@ import { FaultCodeStatsSheet, type FaultCodeStat } from './FaultCodeStatsSheet';
 import { ChevronDownIcon } from './icons';
 import {
   Divider,
+  RadioButtonGroup,
   Tag,
   colorThemes,
   componentTokens,
   radiusTokens,
   typographyTokens,
+  type RadioOption,
 } from '@kone/mobile-design-system';
 
 type EventRange = '24h' | '7d' | '30d';
@@ -34,11 +36,12 @@ type FaultMessage = {
   recovered?: boolean;
 };
 
-const ranges: readonly { id: EventRange; label: string }[] = [
-  { id: '24h', label: '近24小时' },
-  { id: '7d', label: '近7天' },
-  { id: '30d', label: '近30天' },
+const ranges: readonly RadioOption<EventRange>[] = [
+  { id: '24h', label: '近24小时', value: '24h', accessibilityLabel: '统计范围 近24小时' },
+  { id: '7d', label: '近7天', value: '7d', accessibilityLabel: '统计范围 近7天' },
+  { id: '30d', label: '近30天', value: '30d', accessibilityLabel: '统计范围 近30天' },
 ];
+
 
 /**
  * 故障消息模拟数据：58 条，覆盖 12 类四位故障代码，按 `occurredAt` 严格倒序。
@@ -199,33 +202,15 @@ export function DeviceEventsPanel() {
 
   return (
     <View style={styles.panel}>
-      <View accessibilityRole="radiogroup" style={styles.rangeRow}>
-        <View style={styles.rangeGroup}>
-          {ranges.map((item) => {
-            const selected = item.id === range;
-            return (
-              <Pressable
-                accessibilityLabel={`统计范围 ${item.label}`}
-                accessibilityRole="radio"
-                accessibilityState={{ checked: selected }}
-                hitSlop={{ bottom: 12, left: 4, right: 4, top: 12 }}
-                key={item.id}
-                onPress={() => setRange(item.id)}
-                style={({ pressed }) => [
-                  styles.rangeChip,
-                  selected && styles.rangeChipSelected,
-                  pressed && styles.pressed,
-                ]}
-              >
-                <Text style={[styles.rangeText, selected && styles.rangeTextSelected]}>
-                  {item.label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      </View>
-
+      {/* 时间范围：与设备统计卡片同一个设计系统单选按钮组（默认填充、小尺寸）。 */}
+      <RadioButtonGroup
+        accessibilityLabel="统计范围"
+        onChange={setRange}
+        options={ranges}
+        size="small"
+        value={range}
+        variant="defaultFilled"
+      />
       {/**
        * 分类卡片按 `categoryColumns` 列分排，列宽交给 flex 等分而不是实测宽度换算。
        *
@@ -443,12 +428,6 @@ const moreEntryTokens = componentTokens.tag.sizes.medium;
 
 const styles = StyleSheet.create({
   panel: { gap: 16, padding: 16, borderRadius: 12, backgroundColor: colors.background.container },
-  rangeRow: { minHeight: 20, flexDirection: 'row', alignItems: 'center' },
-  rangeGroup: { flexDirection: 'row', alignItems: 'center', gap: 16, borderRadius: 16, backgroundColor: colors.brand.light },
-  rangeChip: { paddingHorizontal: 8, paddingVertical: 4, alignItems: 'center', justifyContent: 'center' },
-  rangeChipSelected: { borderRadius: 50, backgroundColor: colors.brand.default },
-  rangeText: { color: eventColors.rangeInactiveText, ...typographyTokens.footer10Regular, lineHeight: 12 },
-  rangeTextSelected: { color: colors.text.white, ...typographyTokens.footer10Semibold, lineHeight: 12 },
   categoryGrid: { gap: categoryGap },
   categoryRow: { flexDirection: 'row', alignItems: 'flex-start', gap: categoryGap },
   categoryTile: { minWidth: 0, flex: 1, gap: 2, paddingHorizontal: 4, paddingVertical: 8, alignItems: 'center', borderRadius: radiusTokens.medium, backgroundColor: colors.brand.light },

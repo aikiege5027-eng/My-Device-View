@@ -30,6 +30,8 @@ export type SideVersionSwitcherProps<TValue extends string> = {
   itemName?: string;
   onChange: (value: TValue) => void;
   options: readonly SideVersionOption<TValue>[];
+  /** 贴靠在页面哪一侧，默认右侧。左侧时整体镜像：手柄在列表右边，收起时向左推出屏幕。 */
+  side?: 'left' | 'right';
   /** 手柄距内容区顶部的位置，默认约 60% 处。 */
   top?: DimensionValue;
   value: TValue;
@@ -64,9 +66,11 @@ export function SideVersionSwitcher<TValue extends string>({
   itemName = '版本',
   onChange,
   options,
+  side = 'right',
   top = '60%',
   value,
 }: SideVersionSwitcherProps<TValue>) {
+  const onLeft = side === 'left';
   const [expanded, setExpanded] = useState(false);
   const [listWidth, setListWidth] = useState(0);
   const progress = useRef(new Animated.Value(0)).current;
@@ -80,11 +84,35 @@ export function SideVersionSwitcher<TValue extends string>({
     }).start();
   }, [expanded, progress]);
 
-  // 收起时把整块面板推出屏幕右侧，只留手柄贴边；展开后面板吸附在屏幕右缘（`EXPANDED_RIGHT_INSET` = 0）。
+  // 收起时把整块面板推出屏幕（右侧向右、左侧向左），只留手柄贴边；展开后面板吸附在屏幕边缘（`EXPANDED_RIGHT_INSET` = 0）。
+  const hiddenOffset = listWidth + EXPANDED_RIGHT_INSET;
   const translateX = progress.interpolate({
     inputRange: [0, 1],
-    outputRange: [listWidth + EXPANDED_RIGHT_INSET, 0],
+    outputRange: [onLeft ? -hiddenOffset : hiddenOffset, 0],
   });
+
+  // 手柄：右侧时在列表左边，左侧时在列表右边。
+  const handle = (
+    <Pressable
+      accessibilityHint={expanded ? `收起${itemName}列表` : `展开${itemName}列表`}
+      accessibilityLabel={handleLabel}
+      accessibilityRole="button"
+      accessibilityState={{ expanded }}
+      hitSlop={onLeft ? { bottom: 8, right: 12, top: 8 } : { bottom: 8, left: 12, top: 8 }}
+      onPress={() => setExpanded((current) => !current)}
+      style={({ pressed }) => [styles.handle, onLeft ? styles.handleLeft : styles.handleRight, pressed && styles.handlePressed]}
+    >
+      <View
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        // 右侧：下箭头转 90° 指向左表示「向左展开」，展开后转 -90° 指向右表示「向右收起」。
+        // 左侧方向相反：收起时指向右（向右展开），展开后指向左（向左收起）。
+        style={{ transform: [{ rotate: expanded !== onLeft ? '-90deg' : '90deg' }] }}
+      >
+        <ChevronGray height={CHEVRON_SIZE} width={CHEVRON_SIZE} />
+      </View>
+    </Pressable>
+  );
 
   return (
     <View
@@ -95,33 +123,16 @@ export function SideVersionSwitcher<TValue extends string>({
       <Animated.View
         accessibilityLabel={accessibilityLabel}
         pointerEvents="box-none"
-        style={[styles.dock, { top, transform: [{ translateX }] }]}
+        style={[styles.dock, onLeft ? styles.dockLeft : styles.dockRight, { top, transform: [{ translateX }] }]}
       >
-        <Pressable
-          accessibilityHint={expanded ? `收起${itemName}列表` : `展开${itemName}列表`}
-          accessibilityLabel={handleLabel}
-          accessibilityRole="button"
-          accessibilityState={{ expanded }}
-          hitSlop={{ bottom: 8, left: 12, top: 8 }}
-          onPress={() => setExpanded((current) => !current)}
-          style={({ pressed }) => [styles.handle, pressed && styles.handlePressed]}
-        >
-          <View
-            accessibilityElementsHidden
-            importantForAccessibility="no-hide-descendants"
-            // 下箭头顺时针转 90° 指向左，表示「向左展开」；展开后转 -90° 指向右，表示「向右收起」。
-            style={{ transform: [{ rotate: expanded ? '-90deg' : '90deg' }] }}
-          >
-            <ChevronGray height={CHEVRON_SIZE} width={CHEVRON_SIZE} />
-          </View>
-        </Pressable>
+        {onLeft ? null : handle}
         <View
           accessibilityElementsHidden={!expanded}
           accessibilityRole="tablist"
           importantForAccessibility={expanded ? 'auto' : 'no-hide-descendants'}
           onLayout={(event) => setListWidth(event.nativeEvent.layout.width)}
           pointerEvents={expanded ? 'auto' : 'none'}
-          style={styles.list}
+          style={[styles.list, onLeft ? styles.listLeft : styles.listRight]}
         >
           {options.map((option) => {
             const selected = option.value === value;
@@ -149,6 +160,7 @@ export function SideVersionSwitcher<TValue extends string>({
             );
           })}
         </View>
+        {onLeft ? handle : null}
       </Animated.View>
     </View>
   );
@@ -161,16 +173,18 @@ const colors = colorThemes.light;
  * 不能各画各的（否则交界处会有接缝）。网页端用 CSS `drop-shadow` 滤镜，随轮廓走；
  * 原生端把阴影加在无底色的外层容器上，iOS 会按子视图的轮廓出阴影。
  */
-const dockShadow = Platform.select<ViewStyle>({
-  web: { filter: 'drop-shadow(-2px 2px 6px rgba(0, 0, 0, 0.14))' } as ViewStyle,
-  default: {
-    shadowColor: '#000000',
-    shadowOffset: { width: -2, height: 2 },
-    shadowOpacity: 0.12,
-    shadowRadius: 8,
-    elevation: 4,
-  },
-});
+function dockShadow(direction: 1 | -1) {
+  return Platform.select<ViewStyle>({
+    web: { filter: `drop-shadow(${-2 * direction}px 2px 6px rgba(0, 0, 0, 0.14))` } as ViewStyle,
+    default: {
+      shadowColor: '#000000',
+      shadowOffset: { width: -2 * direction, height: 2 },
+      shadowOpacity: 0.12,
+      shadowRadius: 8,
+      elevation: 4,
+    },
+  });
+}
 
 const styles = StyleSheet.create({
   /** 铺满内容区但不拦截触摸；`overflow: hidden` 让推出屏幕的版本列表不产生横向滚动。 */
@@ -189,31 +203,32 @@ const styles = StyleSheet.create({
    */
   dock: {
     position: 'absolute',
-    right: EXPANDED_RIGHT_INSET,
     flexDirection: 'row',
     alignItems: 'center',
-    ...dockShadow,
   },
+  /** 阴影朝向页面内侧：右侧向左投，左侧向右投。 */
+  dockRight: { right: EXPANDED_RIGHT_INSET, ...dockShadow(1) },
+  dockLeft: { left: EXPANDED_RIGHT_INSET, ...dockShadow(-1) },
   handle: {
     width: HANDLE_WIDTH,
     height: HANDLE_HEIGHT,
-    // 与版本列表重叠 1，避免两块白底之间在小数像素位置出现一条细缝。
-    marginRight: -1,
     alignItems: 'center',
     justifyContent: 'center',
-    borderTopLeftRadius: PANEL_RADIUS,
-    borderBottomLeftRadius: PANEL_RADIUS,
     backgroundColor: colors.background.container,
   },
+  /** 与版本列表重叠 1，避免两块白底之间在小数像素位置出现一条细缝；圆角只在朝页面内侧的一边。 */
+  handleRight: { marginRight: -1, borderTopLeftRadius: PANEL_RADIUS, borderBottomLeftRadius: PANEL_RADIUS },
+  handleLeft: { marginLeft: -1, borderTopRightRadius: PANEL_RADIUS, borderBottomRightRadius: PANEL_RADIUS },
   handlePressed: { backgroundColor: colors.background.component },
   list: {
     gap: 4,
     padding: 8,
     paddingLeft: 8,
-    borderTopLeftRadius: PANEL_RADIUS,
-    borderBottomLeftRadius: PANEL_RADIUS,
     backgroundColor: colors.background.container,
   },
+  /** 贴边一侧是直角，朝页面内侧的两个角圆角。 */
+  listRight: { borderTopLeftRadius: PANEL_RADIUS, borderBottomLeftRadius: PANEL_RADIUS },
+  listLeft: { borderTopRightRadius: PANEL_RADIUS, borderBottomRightRadius: PANEL_RADIUS },
   option: {
     minWidth: 88,
     minHeight: 36,

@@ -834,6 +834,83 @@ export const componentTokens = {
     /** 56 的视觉行高已达平台最小触控尺寸，无需额外 hitSlop。 */
     minTouchSize: 44,
   },
+  /**
+   * Figma China Design System for web · `Radio 单选框`（`43606:304677`）。
+   * 本包没有移动端 Radio 稿，按 Web 稿的数值实现；Web 稿的 `radius/radius-small` 为 2、
+   * `radius/radius-default` 为 4，与本包 `radiusTokens`（4 / 6）不同源，因此单独登记。
+   */
+  radio: {
+    /** `item/unit/radio`：16 圆形，描边 1（圆心半径 7.5），选中内点半径 4。 */
+    unitSize: 16,
+    unitStrokeWidth: 1,
+    unitDotRadius: 4,
+    /** `Radio 单选`：圆圈与文案间距 8。 */
+    labelGap: 8,
+    /** `Radio-Group 单选组`：选项横向间距 16。 */
+    groupGap: 16,
+    button: {
+      /** 填充型按钮组外框：内边距 2、项间距 4、圆角 4（Web `radius-default`）。 */
+      filledGroupPadding: 2,
+      filledGroupGap: 4,
+      filledGroupRadius: 4,
+      /** 填充型单项圆角 2（Web `radius-small`）。 */
+      filledItemRadius: 2,
+      /** 描边型首尾项的外侧圆角 3。 */
+      outlineEndRadius: 3,
+      outlineBorderWidth: 1,
+      /**
+       * 各尺寸单项内边距。`filled` 为填充型，`outline` 为描边型（Figma 描边在内侧，
+       * 实现时上下内边距要减去 1 的边框）。文字：small `Foot 12`、medium `Body 14`、large `H7 16`，均为 Regular。
+       */
+      size: {
+        small: { paddingHorizontal: 8, filledPaddingVertical: 0, outlinePaddingVertical: 2 },
+        medium: { paddingHorizontal: 16, filledPaddingVertical: 3, outlinePaddingVertical: 5 },
+        large: { paddingHorizontal: 24, filledPaddingVertical: 6, outlinePaddingVertical: 8 },
+      },
+    },
+  },
+  /** Figma `Tabs 选项卡`（规范页 `24386:5243`，组件集 `27382:26465`）。 */
+  tabs: {
+    /** 选项卡行高，`normal` / `tag` / `card` 三种主题、两档尺寸均为 48。 */
+    height: 48,
+    /** `item/normal-*` 与 `item/card*` 的左右内边距。 */
+    itemPaddingHorizontal: 16,
+    /** 图标与文案间距（`icon=on`）。 */
+    contentGap: 2,
+    /** 图标槽：`size=small` 18，`size=large` 20。 */
+    iconSize: { small: 18, large: 20 },
+    /** `normal` / `tag` 主题底部 0.5 描边（`component-stroke`），`card` 主题没有。 */
+    dividerWidth: 0.5,
+    /** `bottomline=on`：选中项底部居中的品牌色 track，16×3、全圆角。 */
+    track: { width: 16, height: 3 },
+    tag: {
+      /** `item/tag` 外层内边距（左右 4、上下 8），内层胶囊高 32、左右 16。 */
+      outerPaddingHorizontal: 4,
+      outerPaddingVertical: 8,
+      capsuleHeight: 32,
+      capsulePaddingHorizontal: 16,
+    },
+    card: {
+      /** 选中卡片顶部圆角，同时也是底部两侧反向圆角缺口（`union`）的尺寸。 */
+      radius: 9,
+    },
+    badge: {
+      dotSize: 8,
+      /** 徽标相对文案尾端 0 尺寸锚点的水平偏移。 */
+      offsetX: -4,
+      /**
+       * 徽标相对文案垂直中线的偏移。`normal` 稿为 `-15`；`tag` 的锚点多一层 `pb-10`，
+       * 折算为 `-20`；`size=large` 在稿中再上移 1。
+       */
+      offsetY: { normal: -15, tag: -20 },
+      largeExtraOffsetY: -1,
+      /** 数字徽标：高 16、左右 4、最小宽 16，锚点占位 20（稿中 `px-10` 的 0 尺寸锚点）。 */
+      countHeight: 16,
+      countPaddingHorizontal: 4,
+      countMinWidth: 16,
+      countReserveWidth: 20,
+    },
+  },
   projectStatusTag: {
     width: 48,
     height: 22,

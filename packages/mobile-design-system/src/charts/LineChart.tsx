@@ -36,6 +36,15 @@ export type LineChartHighlight = {
   to: number;
 };
 
+/** 水平参考线，例如阈值线。 */
+export type LineChartReferenceLine = {
+  /** y 轴上的数值。 */
+  value: number;
+  /** 线色。Figma 图表规范未定义参考线颜色，由调用方传入语义 token。 */
+  color: string;
+  /** 在 y 轴数字列标出该数值（经 `formatValue` 格式化，文字用线色）。 */
+  showValue?: boolean;
+};
 export type LineChartProps = {
   /** 与 `series[].data` 等长的 x 轴分类。空字符串表示该位置不显示文字（密集数据用）。 */
   categories: string[];
@@ -50,14 +59,30 @@ export type LineChartProps = {
   /** 堆叠：`series[0]` 位于最上层，数值逐层累加。仅 `layout=default` 生效。 */
   stacked?: boolean;
   layout?: LineChartLayout;
+  /**
+   * 水平参考线，与网格线同样的虚线样式，画在网格之上、折线之下。仅 `layout=default` 生效。
+   * Figma 稿没有参考线，这是应业务需求补充的形态。
+   */
+  referenceLines?: readonly LineChartReferenceLine[];
   /** 区域高亮，仅 `layout=default` 生效。 */
   highlight?: LineChartHighlight;
+  /**
+   * 首尾数据点贴到网格左右边缘，折线横向铺满（仅 `layout=default` 生效）。
+   * 首个 / 末个 x 轴文字分别左对齐 / 右对齐到点位，避免溢出画布。
+   * Figma 稿只有内缩版式，这是应移动端卡片需求补充的形态。
+   */
+  edgeToEdge?: boolean;
   /** 是否绘制数据点。默认 `layout=default` 时显示，其余版式隐藏。 */
   showMarkers?: boolean;
   /** 是否显示图例。默认多系列时显示。 */
   legend?: boolean;
   /** 触摸 / 点击时显示十字准线与数据提示框，仅 `layout=default` 生效。 */
   tooltip?: boolean;
+  /**
+   * 提示框标题，与 `categories` 等长。密集数据的轴文字传了空字符串时，
+   * 用它给每个点提供完整的分类名；缺省时用 `categories`。
+   */
+  tooltipCategories?: string[];
   /** 受控的高亮分类下标，`null` 表示不显示。 */
   activeIndex?: number | null;
   defaultActiveIndex?: number | null;
@@ -99,6 +124,7 @@ function computeFrame(
   count: number,
   maxValue: number,
   yMax: number | undefined,
+  edgeToEdge = false,
 ): Frame {
   const axis = tokens.axis;
   const intervals = layout === 'mirror' ? axis.tickIntervalsMirror : axis.tickIntervals;
@@ -176,7 +202,10 @@ function computeFrame(
   const rows: GridRow[] = [{ y: baseline, left: 0, solid: true }];
   for (let k = 1; k <= intervals; k += 1) rows.push({ y: baseline - k * pitch, left: k * step });
   return {
-    xs: spread(axis.plotInsetStart, width - axis.plotInsetEnd),
+    // 贴边时内缩一个标记点半径（含描边），让首尾标记点不被画布裁掉。
+    xs: edgeToEdge
+      ? spread(axis.yLabelColumnWidth + EDGE_MARKER_INSET, width - EDGE_MARKER_INSET)
+      : spread(axis.plotInsetStart, width - axis.plotInsetEnd),
     bands: [{ baselineY: baseline, direction: 1, unit: pitch / step }],
     rows,
     gridLeft: axis.yLabelColumnWidth,
@@ -225,12 +254,14 @@ export function LineChart({
   categories,
   curve = 'linear',
   defaultActiveIndex = null,
+  edgeToEdge = false,
   formatValue,
   height = tokens.card.height,
   highlight,
   layout = 'default',
   legend,
   onActiveIndexChange,
+  referenceLines,
   series,
   showMarkers,
   stacked = false,
@@ -240,6 +271,7 @@ export function LineChart({
   theme = 'light',
   title,
   tooltip = false,
+  tooltipCategories,
   yMax,
 }: LineChartProps) {
   const colors = tokens.themes[theme];
@@ -288,8 +320,10 @@ export function LineChart({
 
   const frame = useMemo(
     () =>
-      size ? computeFrame(layout, size.width, size.height, categories.length, maxValue, yMax) : null,
-    [categories.length, layout, maxValue, size, yMax],
+      size
+        ? computeFrame(layout, size.width, size.height, categories.length, maxValue, yMax, edgeToEdge && isDefault)
+        : null,
+    [categories.length, edgeToEdge, isDefault, layout, maxValue, size, yMax],
   );
 
   const setActive = useCallback(
@@ -393,6 +427,24 @@ export function LineChart({
             strokeDasharray={row.solid ? undefined : dash(tokens.axis.gridDash)}
           />
         ))}
+        {isDefault
+          ? referenceLines?.map((line) => {
+              const band = f.bands[0]!;
+              const y = band.baselineY - band.direction * line.value * band.unit;
+              return (
+                <Line
+                  key={`reference-${line.value}`}
+                  x1={f.gridLeft}
+                  x2={f.gridRight}
+                  y1={y}
+                  y2={y}
+                  stroke={line.color}
+                  strokeWidth={tokens.axis.gridStrokeWidth}
+                  strokeDasharray={dash(tokens.axis.gridDash)}
+                />
+              );
+            })
+          : null}
         {isDefault && highlight ? (
           <>
             <Rect
@@ -474,8 +526,32 @@ export function LineChart({
   const renderLabels = (f: Frame, canvasWidth: number) => {
     const textColor = { color: colors.axisLabel };
     const lineHeight = labelStyle.lineHeight;
+    const band = f.bands[0]!;
     return (
       <>
+        {isDefault
+          ? referenceLines
+              ?.filter((line) => line.showValue)
+              .map((line) => (
+                <Text
+                  key={`reference-label-${line.value}`}
+                  allowFontScaling={false}
+                  numberOfLines={1}
+                  style={[
+                    labelStyle,
+                    { color: line.color },
+                    styles.yLabel,
+                    {
+                      top: band.baselineY - band.direction * line.value * band.unit - lineHeight / 2,
+                      left: -Y_LABEL_OVERFLOW,
+                      width: Y_LABEL_OVERFLOW + tokens.axis.yLabelColumnWidth - tokens.axis.yLabelGap,
+                    },
+                  ]}
+                >
+                  {format(line.value)}
+                </Text>
+              ))
+          : null}
         {f.rows.map((row) => (
           <React.Fragment key={`label-${row.y}`}>
             {row.left !== undefined ? (
@@ -519,7 +595,7 @@ export function LineChart({
                 key={`x-${rowIndex}-${i}`}
                 allowFontScaling={false}
                 numberOfLines={1}
-                style={[labelStyle, textColor, styles.xLabel, { top, left: (f.xs[i] ?? 0) - X_LABEL_WIDTH / 2 }]}
+                style={[labelStyle, textColor, styles.xLabel, xLabelPosition(f.xs[i] ?? 0, i), { top }]}
               >
                 {name}
               </Text>
@@ -530,11 +606,22 @@ export function LineChart({
     );
   };
 
+  /** 贴边时首尾文字对齐到点位（左 / 右对齐），其余居中于点位。 */
+  const xLabelPosition = (x: number, index: number): { left: number; textAlign: 'left' | 'center' | 'right' } => {
+    const edge = edgeToEdge && isDefault;
+    if (edge && index === 0) return { left: x - EDGE_MARKER_INSET, textAlign: 'left' };
+    if (edge && index === categories.length - 1) {
+      return { left: x + EDGE_MARKER_INSET - X_LABEL_WIDTH, textAlign: 'right' };
+    }
+    return { left: x - X_LABEL_WIDTH / 2, textAlign: 'center' };
+  };
+
   const renderTooltip = (f: Frame, canvasWidth: number) => {
     if (!tooltipEnabled || activeIndex === null) return null;
     const x = f.xs[activeIndex];
     if (x === undefined) return null;
     const t = tokens.tooltip;
+    const tooltipTitle = tooltipCategories?.[activeIndex] ?? categories[activeIndex];
     const flip = tooltipWidth > 0 && x + t.offset + tooltipWidth > canvasWidth;
     const left = flip ? x - t.offset - tooltipWidth : x + t.offset;
     return (
@@ -557,7 +644,7 @@ export function LineChart({
       >
         <View style={styles.tooltipColumn}>
           <Text allowFontScaling={false} style={[labelStyle, { color: colors.legendText }]}>
-            {categories[activeIndex]}
+            {tooltipTitle}
           </Text>
           {series.map((item, index) => (
             <View key={`tip-name-${index}`} style={styles.tooltipName}>
@@ -570,7 +657,7 @@ export function LineChart({
         </View>
         <View style={[styles.tooltipColumn, styles.tooltipValues]}>
           <Text allowFontScaling={false} style={[labelStyle, { opacity: 0 }]}>
-            {categories[activeIndex]}
+            {tooltipTitle}
           </Text>
           {series.map((item, index) => (
             <Text
@@ -661,6 +748,8 @@ export function LineChart({
 }
 
 const X_LABEL_WIDTH = 60;
+/** 贴边版式首尾点位到网格边缘的距离：标记点半径加半个描边。 */
+const EDGE_MARKER_INSET = tokens.series.markerRadius + tokens.series.markerStrokeWidth / 2;
 const Y_LABEL_OVERFLOW = 24;
 
 const styles = StyleSheet.create({
