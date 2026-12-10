@@ -130,6 +130,7 @@ export function AiFeedbackButtons() {
 }
 
 const styles = StyleSheet.create({
+  /** 只有图标的 28×28 圆形按钮，与语音朗读按钮一致（曾试过图标旁加「准确 / 不准确」文字，用户撤回）。 */
   button: {
     width: BUTTON_SIZE,
     height: BUTTON_SIZE,

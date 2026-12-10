@@ -1040,7 +1040,6 @@ function DeviceView({
               <EventChevronRight color={colorThemes.light.text.placeholder} width={16} height={16} />
             </Pressable>
           </View>
-          <Text style={styles.debugDescription}>门锁回路瞬时断开，轿厢停于非平层</Text>
         </View>
 
         {/* 「全部加载失败」场景：保留顶部标题区，下方内容整体换成加载失败的空状态。 */}
@@ -1312,7 +1311,6 @@ const styles = StyleSheet.create({
   debugSn: { color: '#141414', fontSize: 16, lineHeight: 24, fontWeight: '600' },
   controllerTag: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 4, backgroundColor: LIGHT_BLUE },
   controllerTagText: { color: BLUE, fontSize: 12, lineHeight: 20, fontWeight: '500' },
-  debugDescription: { color: '#141414', fontSize: 14, lineHeight: 22 },
   dataScrollWrap: { flex: 1, minHeight: 0 },
   loadFailedBody: { flex: 1, backgroundColor: colorThemes.light.background.page },
   /** 维保助手入口的定位层：贴右缘，竖直位置在屏幕 60% 处再往下 80（按用户要求两次各下移 40）。 */
