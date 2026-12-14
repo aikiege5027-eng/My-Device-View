@@ -17,7 +17,7 @@ import {
   type RadioOption,
 } from '@kone/mobile-design-system';
 
-type EventRange = '24h' | '7d' | '30d';
+type EventRange = '4h' | '24h' | '7d' | '30d';
 type EventCategory =
   | 'fault'
   | 'alarmBell'
@@ -37,6 +37,7 @@ type FaultMessage = {
 };
 
 const ranges: readonly RadioOption<EventRange>[] = [
+  { id: '4h', label: '近4小时', value: '4h', accessibilityLabel: '统计范围 近4小时' },
   { id: '24h', label: '近24小时', value: '24h', accessibilityLabel: '统计范围 近24小时' },
   { id: '7d', label: '近7天', value: '7d', accessibilityLabel: '统计范围 近7天' },
   { id: '30d', label: '近30天', value: '30d', accessibilityLabel: '统计范围 近30天' },
@@ -162,7 +163,8 @@ const categories: readonly { count: number; id: EventCategory; label: string }[]
  * 其余分类的列表内容尚无设计稿，因此选中后显示占位说明而不臆造行结构。
  */
 export function DeviceEventsPanel() {
-  const [range, setRange] = useState<EventRange>('30d');
+  // 默认先展示近4小时（用户要求）。
+  const [range, setRange] = useState<EventRange>('4h');
   const [category, setCategory] = useState<EventCategory>('fault');
   /**
    * 故障代码筛选采用排除语义：默认全部选中，取消选中即把该代码从列表里排除。

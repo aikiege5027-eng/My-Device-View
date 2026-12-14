@@ -126,7 +126,8 @@ export function DeviceStatisticsCard({ showTitle = true }: {
   /** 设备详情 V2 把标题换成了卡片顶部的页签，此时不再渲染「设备统计」标题。 */
   showTitle?: boolean;
 } = {}) {
-  const [range, setRange] = useState<StatRange>('30d');
+  // 默认先展示近4小时（用户要求，所有使用该卡片的设备详情版本一致）。
+  const [range, setRange] = useState<StatRange>('4h');
   const hourly = trendSpecs[range].stepMinutes !== undefined;
   // 气泡对应的数据点。点页面任意位置先关闭；点在图表上时图表随即选中新的点。
   const [activePoint, setActivePoint] = useState<number | null>(null);

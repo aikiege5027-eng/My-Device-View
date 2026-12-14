@@ -46,15 +46,19 @@ type DetailTab = 'realtime' | 'trend' | 'summary' | 'events';
 /** `v2`：在 V1 基础上把「实时数据」「设备统计」合进一张卡片，用页签并列切换。 */
 /** `v3`：当前版本的页签结构不变，只把「设备事件」页签移到「实时状态」之后。 */
 type DetailsVersion = 'current' | 'v1' | 'v2' | 'v3';
+/**
+ * 切换器里的显示名称与顺序按用户要求重排：原 V3 显示为「V1」、原 V1 显示为「V2」、原 V2 显示为「V3」。
+ * 内部 id（`v1` / `v2` / `v3`）不变，代码与注释里的 `v1` 等仍指原来的版本内容，开发预览记住的版本也不受影响。
+ */
 const versionOptions: readonly SideVersionOption<DetailsVersion>[] = [
   { label: '当前版本', value: 'current' },
-  { label: 'V1', value: 'v1' },
-  { label: 'V2', value: 'v2' },
-  { label: 'V3', value: 'v3' },
+  { label: 'V1', value: 'v3' },
+  { label: 'V2', value: 'v1' },
+  { label: 'V3', value: 'v2' },
 ];
 /**
- * 发布到 GitHub Pages 的构建（`build:pages`）设置 `EXPO_PUBLIC_HIDE_EXPLORATIONS=1`：
- * 不渲染版本切换器，页面固定为「当前版本」，V1 探索内容不出现在线上。本地预览不受影响。
+ * 设为 `EXPO_PUBLIC_HIDE_EXPLORATIONS=1` 时不渲染版本切换器，页面固定为「当前版本」。
+ * GitHub Pages 构建（`build:pages`）原先设置该变量；按用户要求已去掉，线上也显示版本切换器。
  */
 const SHOW_EXPLORATIONS = process.env.EXPO_PUBLIC_HIDE_EXPLORATIONS !== '1';
 type SensorValue = { label: string; value: string; unit?: string };
