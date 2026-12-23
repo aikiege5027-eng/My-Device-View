@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { colorThemes, typographyTokens } from '../designTokens';
@@ -6,7 +6,9 @@ import { colorThemes, typographyTokens } from '../designTokens';
 export type StepStatus = 'default' | 'process' | 'finish' | 'error';
 
 export type StepItem = {
-  description: string;
+  /** 受控自定义内容区（Figma「Customize content」），渲染在描述下方，例如进度条。 */
+  content?: ReactNode;
+  description?: string;
   errorDescription?: string;
   id: string;
   meta?: string;
@@ -29,34 +31,42 @@ const statusLabels: Record<StepStatus, string> = {
   error: '错误',
 };
 
-/** Figma Read-only Steps: vertical layout with dot markers. */
+/**
+ * Figma Read-only Steps: vertical layout with dot markers（组件集 `27226:25158`，
+ * item `27226:25032`）。finish = 品牌色空心点 + 品牌色连线；process = 品牌色实心点 +
+ * 品牌色 Semibold 标题，后续连线为 `component-border`；default = `component-border`
+ * 空心点 + placeholder 标题。
+ */
 export function Steps({ accessibilityLabel, items }: StepsProps) {
   return (
     <View accessibilityLabel={accessibilityLabel} style={styles.list}>
       {items.map((item, index) => {
         const last = index === items.length - 1;
         const isError = item.status === 'error';
-        const readableError = item.errorDescription ?? item.description;
+        const readableError = item.errorDescription ?? item.description ?? '';
+        const isProcess = item.status === 'process';
+        const isDefault = item.status === 'default';
 
         return (
           <View
             accessible
-            accessibilityLabel={`第 ${index + 1} 步，共 ${items.length} 步，${item.title}，${item.meta ?? ''}，${statusLabels[item.status]}，${isError ? readableError : item.description}`}
+            accessibilityLabel={[`第 ${index + 1} 步，共 ${items.length} 步`, item.title, item.meta, statusLabels[item.status], isError ? readableError : item.description].filter(Boolean).join('，')}
             key={item.id}
             style={styles.item}
           >
             <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.markerColumn}>
               <View style={styles.markerSlot}>
-                <View style={[styles.marker, isError && styles.errorMarker]} />
+                <View style={[styles.marker, isProcess && styles.processMarker, isDefault && styles.defaultMarker, isError && styles.errorMarker]} />
               </View>
-              {!last && <View style={[styles.connector, isError && styles.errorConnector]} />}
+              {!last && <View style={[styles.connector, (isProcess || isDefault) && styles.pendingConnector, isError && styles.errorConnector]} />}
             </View>
             <View style={[styles.content, !last && styles.contentWithConnector]}>
               <View style={styles.titleRow}>
-                <Text style={[styles.title, isError && styles.errorTitle]}>{item.title}</Text>
+                <Text style={[styles.title, isProcess && styles.processTitle, isDefault && styles.defaultTitle, isError && styles.errorTitle]}>{item.title}</Text>
                 {item.meta ? <Text style={styles.meta}>{item.meta}</Text> : null}
               </View>
-              <Text style={styles.description}>{item.description}</Text>
+              {item.description ? <Text style={styles.description}>{item.description}</Text> : null}
+              {item.content}
             </View>
           </View>
         );
@@ -92,6 +102,14 @@ const styles = StyleSheet.create({
     borderColor: colorThemes.light.brand.default,
     borderRadius: 999,
   },
+  /** Figma `.master/unit/stepper` theme=dot, status=process：品牌色实心圆点。 */
+  processMarker: {
+    backgroundColor: colorThemes.light.brand.default,
+  },
+  /** status=default：`component-border` 描边空心圆点。 */
+  defaultMarker: {
+    borderColor: colorThemes.light.border.componentBorder,
+  },
   errorMarker: {
     borderColor: colorThemes.light.error.default,
   },
@@ -100,6 +118,10 @@ const styles = StyleSheet.create({
     minHeight: 16,
     width: 1,
     backgroundColor: colorThemes.light.brand.default,
+  },
+  /** process / default 项之后的连接线尚未走到，使用 `component-border`。 */
+  pendingConnector: {
+    backgroundColor: colorThemes.light.border.componentBorder,
   },
   errorConnector: {
     backgroundColor: colorThemes.light.error.default,
@@ -123,6 +145,13 @@ const styles = StyleSheet.create({
     flex: 1,
     color: colorThemes.light.text.primary,
     ...typographyTokens.body14Regular,
+  },
+  processTitle: {
+    color: colorThemes.light.brand.default,
+    ...typographyTokens.body14Semibold,
+  },
+  defaultTitle: {
+    color: colorThemes.light.text.placeholder,
   },
   errorTitle: {
     color: colorThemes.light.error.default,

@@ -48,6 +48,9 @@ import {
   Dialog,
   NavBar,
   PageTemplate,
+  Progress,
+  Steps,
+  type StepItem,
   colorThemes,
   componentTokens,
   typographyTokens,
@@ -64,8 +67,15 @@ const ONE_HOUR_MS = 60 * 60 * 1000;
 
 type LiftScenario = 'success' | 'failure' | 'occupied' | 'weightUnavailable' | 'markedFloorUnavailable' | 'disconnected';
 type LiftDialog = 'hidden' | 'scenario' | 'confirm' | 'progress' | 'progressError' | 'success' | 'failure' | 'occupied' | 'weightUnavailable' | 'markedFloorUnavailable' | 'disconnected';
-type RestartScenario = 'success' | 'failure';
-type RestartDialog = 'hidden' | 'scenario' | 'confirm' | 'progress' | 'progressError' | 'success' | 'failure';
+/** 远程重启演示结果：全部成功 / 第 1 步重启失败 / 第 2 步等待中离开 / 第 3 步呼梯失败。 */
+type RestartScenario = 'success' | 'restartFailure' | 'leave' | 'liftFailure';
+type RestartDialog = 'hidden' | 'scenario' | 'confirm' | 'progress' | 'success' | 'restartFailure' | 'liftFailure';
+/** 重启进度弹窗的三个步骤：重启 → 等待呼梯 → 呼梯。 */
+type RestartStepsState = { current: number; progress: [number, number, number]; errorStep: number | null };
+const RESTART_STEP_TITLES = ['正在重启', '设备正在等待呼梯中', '正在呼梯'] as const;
+/** 演示用每一步时长（毫秒）。 */
+const RESTART_STEP_DURATIONS = [6000, 4000, 6000] as const;
+const INITIAL_RESTART_STEPS: RestartStepsState = { current: 0, progress: [0, 0, 0], errorStep: null };
 type DeviceType = 'KCECPUC' | 'LCE';
 type OperationType = 'lift' | 'restart';
 type OperationResult = 'success' | 'failure';
@@ -77,7 +87,7 @@ type OperationRecord = {
   operator: string;
   operatedAt: string;
   snSnapshot: string;
-  detailLabel: '楼层轨迹' | '失败原因';
+  detailLabel: '楼层轨迹' | '失败原因' | '说明';
   detailValue: string;
 };
 
@@ -327,7 +337,9 @@ function LiftFlowDialog({
                           ? '系统无法获取标记楼层，出于安全考虑，无法远程操作。'
                         : mode === 'disconnected'
                           ? '当前设备断连，暂无法远程操作，请稍后再试。'
-                        : '电梯未响应远程呼梯，可再次呼梯，或尝试远程重启（重启含自动呼梯）。'}
+                        : attemptNumber === 1
+                          ? '电梯未响应远程呼梯，可稍作等待，15 分钟之后再试。或尝试远程重启（重启含自动呼梯）。'
+                          : '电梯未响应远程呼梯，可再次呼梯，或尝试远程重启（重启含自动呼梯）。'}
               </Text>
             </View>
             <View style={styles.dialogFooter}>
@@ -347,22 +359,52 @@ function LiftFlowDialog({
 
 function RestartFlowDialog({
   mode,
-  progress,
+  steps,
   attemptNumber,
   onCancel,
   onSelectScenario,
   onConfirm,
   onAcknowledge,
+  onLeave,
 }: {
   mode: RestartDialog;
-  progress: number;
+  steps: RestartStepsState;
   attemptNumber: number;
   onCancel: () => void;
   onSelectScenario: (scenario: RestartScenario) => void;
   onConfirm: () => void;
   onAcknowledge: () => void;
+  onLeave: () => void;
 }) {
   if (mode === 'hidden') return null;
+
+  const scenarioOptions: { value: RestartScenario; title: string; description: string; tone: 'success' | 'failure' | 'warning' }[] = [
+    { value: 'success', title: '重启和呼梯完成', description: '演示三个步骤全部成功', tone: 'success' },
+    { value: 'restartFailure', title: '重启失败', description: '演示第 1 步重启失败', tone: 'failure' },
+    { value: 'leave', title: '等待中途离开', description: '演示第 2 步等待呼梯时退出，稍后再呼梯', tone: 'warning' },
+    { value: 'liftFailure', title: '重启成功，但是呼梯失败', description: '演示第 3 步呼梯失败', tone: 'failure' },
+  ];
+
+  const stepItems: StepItem[] = RESTART_STEP_TITLES.map((title, index) => {
+    const isError = steps.errorStep === index;
+    const isFinished = !isError && (index < steps.current || (steps.progress[index] ?? 0) >= 100);
+    const isCurrent = !isError && !isFinished && index === steps.current;
+    return {
+      id: `restart-step-${index}`,
+      title,
+      status: isError ? 'error' : isFinished ? 'finish' : isCurrent ? 'process' : 'default',
+      meta: isFinished ? '已完成' : undefined,
+      description: isCurrent && index === 1 ? '可先离开，稍后再呼梯' : undefined,
+      errorDescription: isError ? (index === 0 ? '重启失败' : '呼梯失败') : undefined,
+      content: isCurrent || isError ? (
+        <Progress
+          accessibilityLabel={`${title}进度`}
+          percent={steps.progress[index] ?? 0}
+          status={isError ? 'error' : 'active'}
+        />
+      ) : undefined,
+    };
+  });
 
   return (
     <Modal transparent visible animationType="fade" statusBarTranslucent onRequestClose={mode === 'scenario' || mode === 'confirm' ? onCancel : undefined}>
@@ -374,36 +416,39 @@ function RestartFlowDialog({
               <Text style={styles.scenarioDialogBody}>请选择本次远程重启的演示结果</Text>
             </View>
             <View style={styles.scenarioOptions}>
-              <Pressable onPress={() => onSelectScenario('success')} style={({ pressed }) => [styles.scenarioOption, pressed && styles.pressed]}>
-                <View style={[styles.scenarioIcon, styles.scenarioSuccessIcon]}><Text style={styles.scenarioSuccessMark}>✓</Text></View>
-                <View style={styles.scenarioCopy}><Text style={styles.scenarioTitle}>远程重启成功</Text><Text style={styles.scenarioDescription}>演示重启并自动呼梯成功</Text></View>
-                <Text style={styles.scenarioChevron}>›</Text>
-              </Pressable>
-              <View style={styles.scenarioDivider} />
-              <Pressable onPress={() => onSelectScenario('failure')} style={({ pressed }) => [styles.scenarioOption, pressed && styles.pressed]}>
-                <View style={[styles.scenarioIcon, styles.scenarioFailureIcon]}><CloseCircleFilled width={18} height={18} /></View>
-                <View style={styles.scenarioCopy}><Text style={styles.scenarioTitle}>远程重启失败</Text><Text style={styles.scenarioDescription}>演示进度异常并显示无响应提示</Text></View>
-                <Text style={styles.scenarioChevron}>›</Text>
-              </Pressable>
+              {scenarioOptions.map((option, index) => (
+                <React.Fragment key={option.value}>
+                  {index > 0 && <View style={styles.scenarioDivider} />}
+                  <Pressable onPress={() => onSelectScenario(option.value)} style={({ pressed }) => [styles.scenarioOption, pressed && styles.pressed]}>
+                    {option.tone === 'success' ? (
+                      <View style={[styles.scenarioIcon, styles.scenarioSuccessIcon]}><Text style={styles.scenarioSuccessMark}>✓</Text></View>
+                    ) : option.tone === 'failure' ? (
+                      <View style={[styles.scenarioIcon, styles.scenarioFailureIcon]}><CloseCircleFilled width={18} height={18} /></View>
+                    ) : (
+                      <View style={[styles.scenarioIcon, styles.scenarioWarningIcon]}><Text style={styles.scenarioWarningMark}>!</Text></View>
+                    )}
+                    <View style={styles.scenarioCopy}><Text style={styles.scenarioTitle}>{option.title}</Text><Text style={styles.scenarioDescription}>{option.description}</Text></View>
+                    <Text style={styles.scenarioChevron}>›</Text>
+                  </Pressable>
+                </React.Fragment>
+              ))}
             </View>
             <View style={styles.scenarioCancelWrap}><DialogButton variant="secondary" onPress={onCancel}>取消</DialogButton></View>
           </View>
-        ) : mode === 'progress' || mode === 'progressError' ? (
-          <View accessibilityLiveRegion="polite" style={[styles.dialogCard, styles.progressDialog]}>
-            <Text style={styles.dialogTitle}>正在远程重启</Text>
-            <View style={styles.progressRow}>
-              <View style={styles.progressTrack}>
-                <View style={[styles.progressFill, mode === 'progressError' && styles.progressFillError, { width: `${progress}%` }]} />
+        ) : mode === 'progress' ? (
+          <View accessibilityLiveRegion="polite" style={[styles.dialogCard, styles.restartStepsDialog]}>
+            <Text style={styles.dialogTitle}>正在为您远程重启和呼梯</Text>
+            <Steps accessibilityLabel="远程重启和呼梯进度" items={stepItems} layout="vertical" readOnly theme="dot" />
+            {steps.current === 1 && steps.errorStep === null && (
+              <View style={styles.restartLeaveRow}>
+                <DialogButton variant="secondary" onPress={onLeave}>稍后再呼梯</DialogButton>
               </View>
-              {mode === 'progressError'
-                ? <View style={styles.progressErrorIcon}><CloseCircleFilled width={20} height={20} /></View>
-                : <Text style={styles.progressText}>{progress}%</Text>}
-            </View>
+            )}
           </View>
         ) : (
           <View style={styles.dialogCard}>
             <View style={styles.dialogContent}>
-              <Text style={styles.dialogTitle}>{mode === 'confirm' ? '远程重启确认' : mode === 'success' ? '远程重启成功' : '设备重启无响应'}</Text>
+              <Text style={styles.dialogTitle}>{mode === 'confirm' ? '远程重启确认' : mode === 'success' ? '重启和呼梯完成' : mode === 'restartFailure' ? '重启失败' : '重启成功，但是呼梯失败'}</Text>
               {mode === 'confirm' && (
                 <View accessibilityRole="alert" style={styles.operationLimitNotice}>
                   <NoticeWarning width={22} height={22} />
@@ -415,7 +460,9 @@ function RestartFlowDialog({
                   ? '系统将重启电梯控制系统，并在重启后自动执行一次远程呼梯（无需再手动呼梯）'
                   : mode === 'success'
                     ? '重启后自动呼梯成功，电梯已回到起始层，状态显示正常。请与客户共同确认电梯是否已恢复正常'
-                    : '电梯对远程重启无响应，远程手段已无法恢复。请立即安排维保员工前往现场修梯。'}
+                    : mode === 'restartFailure'
+                      ? '电梯对远程重启无响应，远程手段已无法恢复。请立即安排维保员工前往现场修梯。'
+                      : '电梯已重启，但未响应呼梯，请稍后再尝试呼梯。'}
               </Text>
             </View>
             <View style={styles.dialogFooter}>
@@ -606,7 +653,7 @@ function DeviceView({
   const [restartEnabled, setRestartEnabled] = useState(false);
   const [restartDialog, setRestartDialog] = useState<RestartDialog>('hidden');
   const [restartScenario, setRestartScenario] = useState<RestartScenario>('success');
-  const [restartProgress, setRestartProgress] = useState(0);
+  const [restartSteps, setRestartSteps] = useState<RestartStepsState>(INITIAL_RESTART_STEPS);
   const [liftAttemptNumber, setLiftAttemptNumber] = useState(1);
   const [restartAttemptNumber, setRestartAttemptNumber] = useState(1);
   const [liftLimitReached, setLiftLimitReached] = useState(false);
@@ -818,28 +865,68 @@ function DeviceView({
         setRestartLimitReached(false);
       }, ONE_HOUR_MS);
     }
-    setRestartProgress(0);
+    setRestartSteps(INITIAL_RESTART_STEPS);
     setRestartDialog('progress');
-    const startedAt = Date.now();
+    // 三个步骤依次推进；失败场景在对应步骤约 70% 处标红，0.8 秒后弹出结果。
+    // 「等待中途离开」场景下第 2 步停在 40%，等用户点「稍后再呼梯」。
+    const failStep = restartScenario === 'restartFailure' ? 0 : restartScenario === 'liftFailure' ? 2 : null;
+    let step = 0;
+    let stepStartedAt = Date.now();
     restartTimer.current = setInterval(() => {
-      const elapsed = Date.now() - startedAt;
-      const nextProgress = Math.min(100, Math.round((elapsed / 6000) * 100));
-      setRestartProgress(nextProgress);
-      if (restartScenario === 'failure' && elapsed >= 4200) {
+      const elapsed = Date.now() - stepStartedAt;
+      let stepProgress = Math.min(100, Math.round((elapsed / (RESTART_STEP_DURATIONS[step] ?? 6000)) * 100));
+      if (restartScenario === 'leave' && step === 1) stepProgress = Math.min(stepProgress, 40);
+      const stopTimer = () => {
         if (restartTimer.current) clearInterval(restartTimer.current);
         restartTimer.current = null;
-        setRestartProgress(70);
-        setRestartDialog('progressError');
+      };
+      if (failStep === step && stepProgress >= 70) {
+        stopTimer();
+        const errorStep = step;
+        setRestartSteps((current) => {
+          const next = [...current.progress] as RestartStepsState['progress'];
+          next[errorStep] = 70;
+          return { current: errorStep, progress: next, errorStep };
+        });
         resultTimer.current = setTimeout(() => {
           resultTimer.current = null;
-          setRestartDialog('failure');
+          setRestartDialog(errorStep === 0 ? 'restartFailure' : 'liftFailure');
         }, 800);
-      } else if (nextProgress >= 100) {
-        if (restartTimer.current) clearInterval(restartTimer.current);
-        restartTimer.current = null;
-        setRestartDialog('success');
+        return;
+      }
+      const currentStep = step;
+      setRestartSteps((current) => {
+        const next = [...current.progress] as RestartStepsState['progress'];
+        next[currentStep] = stepProgress;
+        return { ...current, current: currentStep, progress: next };
+      });
+      if (stepProgress >= 100) {
+        if (step === RESTART_STEP_TITLES.length - 1) {
+          stopTimer();
+          setRestartDialog('success');
+          return;
+        }
+        step += 1;
+        stepStartedAt = Date.now();
       }
     }, 100);
+  };
+
+  /** 第 2 步等待呼梯时用户选择离开：重启已完成，关闭弹窗，稍后可再手动呼梯。 */
+  const leaveRestartWaiting = () => {
+    if (restartTimer.current) clearInterval(restartTimer.current);
+    restartTimer.current = null;
+    setRecords((current) => [{
+      id: `restart-${Date.now()}`,
+      type: 'restart',
+      result: 'success',
+      operator: '李维保',
+      operatedAt: formatOperationTime(),
+      snSnapshot: 'SN000000',
+      detailLabel: '说明',
+      detailValue: '重启成功，未呼梯（用户选择稍后再呼梯）',
+    }, ...current]);
+    setRestartDialog('hidden');
   };
 
   const selectRestartScenario = (scenario: RestartScenario) => {
@@ -859,7 +946,7 @@ function DeviceView({
   };
 
   const acknowledgeRestart = () => {
-    const result: OperationResult = restartDialog === 'failure' ? 'failure' : 'success';
+    const result: OperationResult = restartDialog === 'success' ? 'success' : 'failure';
     setRecords((current) => [{
       id: `restart-${Date.now()}`,
       type: 'restart',
@@ -868,7 +955,9 @@ function DeviceView({
       operatedAt: formatOperationTime(),
       snSnapshot: 'SN000000',
       detailLabel: result === 'success' ? '楼层轨迹' : '失败原因',
-      detailValue: result === 'success' ? '5F→1F' : '电梯对远程重启无响应',
+      detailValue: result === 'success'
+        ? '5F→1F'
+        : restartDialog === 'restartFailure' ? '电梯对远程重启无响应' : '重启成功，电梯未响应呼梯',
     }, ...current]);
     setRestartDialog('hidden');
   };
@@ -888,12 +977,13 @@ function DeviceView({
       {deviceType === 'KCECPUC' && (
         <RestartFlowDialog
           mode={restartDialog}
-          progress={restartProgress}
+          steps={restartSteps}
           attemptNumber={restartAttemptNumber}
           onCancel={() => setRestartDialog('hidden')}
           onSelectScenario={selectRestartScenario}
           onConfirm={startRemoteRestart}
           onAcknowledge={acknowledgeRestart}
+          onLeave={leaveRestartWaiting}
         />
       )}
     </>
@@ -1403,6 +1493,8 @@ const styles = StyleSheet.create({
   dialogButtonTextPrimary: { color: '#FFFFFF' },
   dialogButtonTextSecondary: { color: BLUE },
   progressDialog: { paddingHorizontal: 24, paddingVertical: 32, gap: 8 },
+  restartStepsDialog: { paddingHorizontal: 24, paddingTop: 32, paddingBottom: 24, gap: 20 },
+  restartLeaveRow: { flexDirection: 'row' },
   progressRow: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: 8 },
   progressTrack: { flex: 1, height: 6, overflow: 'hidden', borderRadius: 999, backgroundColor: '#DFE1E8' },
   progressFill: { height: 6, borderRadius: 999, backgroundColor: BLUE },
